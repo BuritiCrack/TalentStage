@@ -1,0 +1,8 @@
+﻿@page "/workgroups/create/{EventId:int}"
+
+<WorkGroupForm @ref="workGroupForm" 
+               WorkGroupDTO="WorkGroupDTO" 
+               OnValidSubmit="CreateAsync" 
+               ReturnAction="Return"
+               IsLoading="IsLoading"
+               Coordinators="Coordinators"/>

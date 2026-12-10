@@ -1,0 +1,104 @@
+﻿@page "/events/workgroups/{EventId:int}"
+
+<div class="page-header">
+    <div class="header-content">
+        <i class="bi bi-people-fill header-icon"></i>
+        <h3 class="header-title">Grupos de Trabajo</h3>
+    </div>
+    <div class="header-subtitle">@EventName</div>
+</div>
+
+<GenericFilter PlaceHolder="Buscar..."
+               TexFromFilter="Buscar Grupo de Trabajo"
+               TexToFilter="@Filter"
+               Callback="@OnFilterChangedAsync" />
+
+@if (workGroups is null)
+{
+    <Loading />
+}
+else if (!workGroups.Any())
+{
+    <div class="empty-state">
+        @if (!string.IsNullOrWhiteSpace(Filter))
+        {
+            <div class="empty-state-icon">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <h3 class="empty-state-title">Grupos de Trabajo no encontrados</h3>
+            <p class="empty-state-description">
+                Ningún grupo de trabajo coincide con: <span class="search-term">"@Filter"</span>.
+                <br>Prueba con otros términos de búsqueda.
+            </p>
+        }
+        else
+        {
+            <div class="empty-state-icon">
+                <i class="bi bi-people-fill"></i>
+            </div>
+            <h3 class="empty-state-title">No hay grupos de trabajo</h3>
+            <p class="empty-state-description">
+                Este evento aún no tiene grupos de trabajo creados.
+            </p>
+            <AuthorizeView>
+                <Authorized>
+                    <a class="btn btn-primary" href="/workgroups/create/@EventId">
+                        <i class="bi bi-plus-circle"></i> Crear Grupo
+                    </a>
+                </Authorized>
+            </AuthorizeView>
+
+            <a class="btn btn-secondary" href="/events">
+                <i class="bi bi-arrow-left"></i> Volver a Eventos
+            </a>
+        }
+    </div>
+}
+else
+{
+    <div class="mb-3">
+        <a class="btn btn-primary" href="/workgroups/create/@EventId">
+            <i class="bi bi-plus-circle"></i> Nuevo Grupo
+        </a>
+        <a class="btn btn-secondary" href="/events">
+            <i class="bi bi-arrow-left"></i> Volver a Eventos
+        </a>
+    </div>
+
+    <GenericList MyList="workGroups">
+        <Body>
+            <div class="row row-cols-1 row-cols-md-3 g-4">
+                @foreach (var workGroup in workGroups!)
+                {
+                    <div class="col">
+                        <div class="card h-100">
+                            <div class="card-body">
+                                <h5 class="card-title">@workGroup.Name</h5>
+                                <p class="card-text">
+                                    <strong>Coordinador:</strong> @workGroup.Coordinator?.FullName<br />
+                                    <strong>Miembros:</strong> @workGroup.MembersCount<br />
+                                    @if (!string.IsNullOrEmpty(workGroup.Description))
+                                    {
+                                        <strong>Descripción:</strong>
+                                        @workGroup.Description
+                                    }
+                                </p>
+                            </div>
+                            <div class="card-footer">
+                                <a href="/workgroups/edit/@workGroup.Id" class="btn btn-warning btn-sm">
+                                    <i class="bi bi-pencil"></i> Editar
+                                </a>
+                                <a href="/workgroups/manage/@workGroup.Id" class="btn btn-info btn-sm">
+                                    <i class="bi bi-people"></i> Gestionar Miembros
+                                </a>
+                                <button class="btn btn-danger btn-sm" @onclick="@(() => DeleteAsync(workGroup))">
+                                    <i class="bi bi-trash"></i> Eliminar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </Body>
+    </GenericList>
+}

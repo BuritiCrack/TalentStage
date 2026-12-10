@@ -1,0 +1,324 @@
+﻿@page "/EditUser"
+
+
+<div class="row justify-content-center">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <a class="btn btn-sm btn-secondary float-end" @onclick=@(() => ShowModal())>
+                    <i class="bi bi-key" /> Cambiar Contraseña
+                </a>
+                <h4 class="card-title mb-0">
+                    <i class="fa fa-user-edit"></i> Editar Perfil de Usuario
+                </h4>
+                @if (user is not null)
+                {
+                    <div class="user-status">
+                        @if (user.IsActive == true)
+                        {
+                            <span class="badge bg-success">
+                                <i class="fa fa-check-circle me-1"></i>
+                                Activo
+                            </span>
+                        }
+                        else if (user.IsActive == false)
+                        {
+                            <span class="badge bg-danger">
+                                <i class="fa fa-times-circle me-1"></i>
+                                Inactivo
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-warning text-dark">
+                                <i class="fa fa-question-circle me-1"></i>
+                                Sin definir
+                            </span>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card-body">
+            @if (user is null)
+            {
+                <Loading />
+            }
+            else
+            {
+                <EditForm Model="user" OnValidSubmit="SaveUserAsync">
+                    <DataAnnotationsValidator />
+
+                    <!-- Foto de perfil -->
+                    <div class="row mb-4">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-camera"></i> Foto de Perfil
+                            </h5>
+
+                            <!-- Componente para seleccionar imagen -->
+                            <div class="text-center">
+                                <InputImg Label="Seleccionar Foto de Perfil" ImageSelected="ImageSelected" ImageURL="@imageUrl" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Información Personal -->
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-user"></i> Información Personal
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Documento -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Documento:</label>
+                            <InputText class="form-control" @bind-Value="user.Document" />
+                            <ValidationMessage For="@(() => user.Document)" />
+                        </div>
+
+                        <!-- Email (solo lectura) -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email:</label>
+                            <InputText class="form-control" @bind-Value="user.Email" readonly />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Nombres -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Nombres:</label>
+                            <InputText class="form-control" @bind-Value="user.FirstName" />
+                            <ValidationMessage For="@(() => user.FirstName)" />
+                        </div>
+
+                        <!-- Apellidos -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Apellidos:</label>
+                            <InputText class="form-control" @bind-Value="user.LastName" />
+                            <ValidationMessage For="@(() => user.LastName)" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Teléfono -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Teléfono:</label>
+                            <InputText class="form-control" @bind-Value="user.PhoneNumber" />
+                            <ValidationMessage For="@(() => user.PhoneNumber)" />
+                        </div>
+
+                        <!-- Dirección -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Dirección:</label>
+                            <InputText class="form-control" @bind-Value="user.Address" />
+                            <ValidationMessage For="@(() => user.Address)" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Género -->
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Género:</label>
+                            <InputSelect class="form-select" @bind-Value="user.Gender">
+                                <option value="">Seleccionar género...</option>
+                                @foreach (var gender in Enum.GetValues<GenderEnum>())
+                                {
+                                    <option value="@gender">@gender.GetDescription()</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => user.Gender)" />
+                        </div>
+
+                        <!-- Altura -->
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Altura (cm):</label>
+                            <InputText class="form-control" @bind-Value="user.Height" />
+                            <ValidationMessage For="@(() => user.Height)" />
+                        </div>
+
+                        <!-- Edad -->
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Edad:</label>
+                            <InputText class="form-control" @bind-Value="user.Age" />
+                            <ValidationMessage For="@(() => user.Age)" />
+                        </div>
+
+                        <!-- Talla de Camiseta -->
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label>">Talla de Camiseta:</label>
+                            <InputSelect class="form-select" @bind-Value="user.TShirtSize">
+                                <option value="">Seleccionar talla...</option>
+                                @foreach (var size in Enum.GetValues<TShirtSize>())
+                                {
+                                    <option value="@size">@size.GetDescription()</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => user.TShirtSize)" />
+                        </div>
+                    </div>
+
+                    <!-- Información Profesional -->
+                    <div class="row mb-3 mt-4">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-briefcase"></i> Información Profesional
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Experiencia -->
+                        <div class="col-12 mb-3">
+                            <label class="form-label">Experiencia:</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="user.Experience" />
+                            <ValidationMessage For="@(() => user.Experience)" />
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Habilidades -->
+                        <div class="col-12 mb-3">
+                            <label class="form-label">Habilidades:</label>
+                            <InputTextArea class="form-control" rows="3" @bind-Value="user.Skills" />
+                            <ValidationMessage For="@(() => user.Skills)" />
+                        </div>
+                    </div>
+
+                    <!-- Información Bancaria -->
+                    <div class="row mb-3 mt-4">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-university"></i> Información Bancaria
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Banco -->
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Banco:</label>
+                            <InputSelect class="form-select" @bind-Value="user.Bank">
+                                <option value="">Seleccionar banco...</option>
+                                @foreach (var bank in Enum.GetValues<BankName>())
+                                {
+                                    <option value="@bank">@bank.ToString()</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => user.Bank)" />
+                        </div>
+
+                        <!-- Tipo de cuenta -->
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Tipo de cuenta:</label>
+                            <InputSelect class="form-select" @bind-Value="user.AccountType">
+                                <option value="">Seleccionar tipo...</option>
+                                @foreach (var accountType in Enum.GetValues<AccountType>())
+                                {
+                                    <option value="@accountType">@accountType.GetDisplayName()</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => user.AccountType)" />
+                        </div>
+
+                        <!-- Número de cuenta -->
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Número de cuenta:</label>
+                            <InputText class="form-control" @bind-Value="user.AccountNumber" />
+                            <ValidationMessage For="@(() => user.AccountNumber)" />
+                        </div>
+                    </div>
+
+                    <!-- Información de Salud -->
+                    <div class="row mb-3 mt-4">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-medkit"></i> Información de Salud y Seguridad Social
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- EPS -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">EPS:</label>
+                            <InputText class="form-control" @bind-Value="user.Eps" />
+                            <ValidationMessage For="@(() => user.Eps)" />
+                        </div>
+
+                        <!-- Fondo de pensiones -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Fondo de pensiones:</label>
+                            <InputText class="form-control" @bind-Value="user.PensionFund" />
+                            <ValidationMessage For="@(() => user.PensionFund)" />
+                        </div>
+                    </div>
+
+                    <!-- Ubicación -->
+                    <div class="row mb-3 mt-4">
+                        <div class="col-12">
+                            <h5 class="text-primary border-bottom pb-2">
+                                <i class="fa fa-map-marker-alt"></i> Ubicación
+                            </h5>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <!-- Departamento -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Departamento:</label>
+                            <select class="form-select" @onchange="StateChangedAsync">
+                                <option value="0">Seleccionar departamento...</option>
+                                @if (states is not null)
+                                {
+                                    @foreach (var state in states)
+                                    {
+                                        <option value="@state.Id" selected="@(state.Id == user.City!.State!.Id)">@state.Name</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+
+                        <!-- Ciudad -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Ciudad:</label>
+                            <InputSelect class="form-select" @bind-Value="user.CityId">
+                                <option value="0">Seleccionar ciudad...</option>
+                                @if (cities is not null)
+                                {
+                                    @foreach (var city in cities)
+                                    {
+                                        <option value="@city.Id">@city.Name</option>
+                                    }
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => user.CityId)" />
+                        </div>
+                    </div>
+
+                    <!-- Botones de acción -->
+                    <div class="row mt-4">
+                        <div class="col-12 d-flex justify-content-between">
+                            <a href="/" class="btn btn-secondary">
+                                <i class="fa fa-arrow-left me-1"></i>
+                                Cancelar
+                            </a>
+
+                            <LoadingButton  IsLoading="isLoading" 
+                                            Text="Guardar Cambios"
+                                            LoadingText="Guardando..." 
+                                            Icon="fa fa-save" 
+                                            ButtonType="submit" 
+                                            CssClass="btn btn-primary" />
+
+                        </div>
+                    </div>
+                </EditForm>
+            }
+        </div>
+    </div>
+</div>

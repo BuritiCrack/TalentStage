@@ -1,0 +1,73 @@
+﻿<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">TalentStage</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="flex-column d-flex h-100">
+        <div class="flex-grow-1">
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                    <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Inicio
+                </NavLink>
+            </div>
+            <AuthorizeView Roles="User,Coordinator">
+                <Authorized>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="/mycredential">
+                            <span class="bi bi-qr-code-nav-menu" aria-hidden="true"></span> Mi Credencial
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="/events">
+                            <span class="bi bi-calendar2-event-fill-nav-menu" aria-hidden="true"></span> Eventos
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="/myapplications">
+                            <span class="bi bi-list-check-nav-menu" aria-hidden="true"></span> Mis Postulaciones
+                        </NavLink>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+            <AuthorizeView Roles="Admin,SuperAdmin">
+                <Authorized>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="/events">
+                            <span class="bi bi-calendar2-event-fill-nav-menu" aria-hidden="true"></span> Eventos
+                        </NavLink>
+                    </div>
+                    <div class="nav-item px-3">
+                        <NavLink class="nav-link" href="/users">
+                            <span class="bi bi-people-fill-nav-menu" aria-hidden="true"></span> Usuarios
+                        </NavLink>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+        </div>
+        <AuthorizeView>
+            <Authorized>
+                <div class="nav-item px-3 mt-auto mb-3">
+                    <a class="nav-link logout-btn" href="Logout">
+                        <span class="bi bi-box-arrow-right" aria-hidden="true"></span> Cerrar Sesión
+                    </a>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+}

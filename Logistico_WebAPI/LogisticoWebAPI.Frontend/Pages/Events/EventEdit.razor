@@ -1,0 +1,18 @@
+﻿@page "/events/edit/{Id:int}"
+
+@if (EventDTO == null)
+{
+    <Loading />
+}
+else
+{
+    <EventForm @ref="eventForm" 
+               EventDTO="EventDTO" 
+               OnValidSubmit="EditAsync" 
+               ReturnAction="Return"
+               IsLoading="IsLoading"/>
+}
+
+
+
+

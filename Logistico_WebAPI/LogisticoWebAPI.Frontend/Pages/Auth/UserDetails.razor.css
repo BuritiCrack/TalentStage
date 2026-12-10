@@ -1,0 +1,258 @@
+﻿/* Header del Usuario */
+.user-header-card {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-radius: 15px;
+    padding: 2rem;
+    border: 1px solid #dee2e6;
+}
+
+.user-avatar-large {
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 4px solid #fff;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.avatar-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f8f9fa;
+    border: 3px dashed #dee2e6;
+}
+
+/* Badges personalizados */
+.user-badges .badge {
+    margin-right: 0.5rem;
+    margin-bottom: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.badge-admin {
+    background: linear-gradient(135deg, #0dcaf0 0%, #0aa2c0 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(13, 202, 240, 0.3);
+}
+
+.badge-user {
+    background: linear-gradient(135deg, #6c757d 0%, #495057 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(108, 117, 125, 0.3);
+}
+
+.badge-coordinator {
+    background: linear-gradient(135deg, #6f42c1 0%, #4c1d7e 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(111, 66, 193, 0.3);
+}
+
+.badge-superadmin {
+    background: linear-gradient(135deg, #dc3545 0%, #8b0000 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+}
+
+.badge-active {
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(25, 135, 84, 0.3);
+}
+
+.badge-inactive {
+    background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(220, 53, 69, 0.3);
+}
+
+.badge-verified {
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+    color: white;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 2px 4px rgba(25, 135, 84, 0.3);
+}
+
+.badge-unverified {
+    background: linear-gradient(135deg, #ffc107 0%, #d39e00 100%);
+    color: #000;
+    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.2);
+    box-shadow: 0 2px 4px rgba(255, 193, 7, 0.3);
+}
+
+/* Efectos hover para los badges */
+.user-badges .badge:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+}
+
+.badge-admin:hover {
+    box-shadow: 0 3px 6px rgba(13, 202, 240, 0.4);
+}
+
+.badge-coordinator:hover {
+    box-shadow: 0 3px 6px rgba(111, 66, 193, 0.4);
+}
+
+.badge-superadmin:hover {
+    box-shadow: 0 3px 6px rgba(220, 53, 69, 0.4);
+}
+
+.badge-user:hover {
+    box-shadow: 0 3px 6px rgba(108, 117, 125, 0.4);
+}
+
+.badge-active:hover {
+    box-shadow: 0 3px 6px rgba(25, 135, 84, 0.4);
+}
+
+.badge-inactive:hover {
+    box-shadow: 0 3px 6px rgba(220, 53, 69, 0.4);
+}
+
+.badge-verified:hover {
+    box-shadow: 0 3px 6px rgba(25, 135, 84, 0.4);
+}
+
+.badge-unverified:hover {
+    box-shadow: 0 3px 6px rgba(255, 193, 7, 0.4);
+}
+
+/* Ajustes para iconos dentro de badges */
+.user-badges .badge i {
+    margin-right: 0.25rem;
+}
+
+/* Información rápida */
+.user-quick-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    color: #6c757d;
+    font-size: 0.9rem;
+}
+
+    .user-quick-info .info-item {
+        display: flex;
+        align-items: center;
+    }
+
+/* Cards de información compacta */
+.info-card {
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #e9ecef;
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    height: 100%;
+}
+
+    .info-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+    }
+
+.info-card-header {
+    background-color: #f8f9fa;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid #e9ecef;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+    color: #495057;
+}
+
+/* Grid de información */
+.info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    padding: 1.25rem;
+}
+
+    .info-grid .info-item {
+        display: flex;
+        flex-direction: column;
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #f8f9fa;
+    }
+
+        .info-grid .info-item.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .info-grid .info-item:last-child,
+        .info-grid .info-item:nth-last-child(2):nth-child(odd) {
+            border-bottom: none;
+        }
+
+    .info-grid .label {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #6c757d;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 0.25rem;
+    }
+
+    .info-grid .value {
+        font-weight: 500;
+        color: #212529;
+        font-size: 0.95rem;
+    }
+
+/* Responsividad */
+@media (max-width: 768px) {
+    .user-header-card {
+        padding: 1.5rem;
+    }
+
+    .user-avatar-large {
+        width: 80px;
+        height: 80px;
+    }
+
+    .user-quick-info {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+    .info-grid {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+    }
+
+        .info-grid .info-item.full-width {
+            grid-column: 1;
+        }
+}
+
+/* Utilidades */
+.text-truncate {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+}
+
+/* Breadcrumb */
+.breadcrumb {
+    background-color: transparent;
+    padding: 0;
+    margin-bottom: 0.5rem;
+}
+
+.breadcrumb-item + .breadcrumb-item::before {
+    content: ">";
+    color: #6c757d;
+}

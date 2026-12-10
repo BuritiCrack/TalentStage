@@ -1,0 +1,8 @@
+﻿@page "/events/create"
+
+<EventForm @ref="eventForm" 
+            EventDTO="EventDTO" 
+            OnValidSubmit="CreateAsync" 
+            ReturnAction="Return"
+            IsLoading ="IsLoading"/>
+
