@@ -283,9 +283,18 @@ Para SQL Server LocalDB usa:
 "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=LogisticoDB;Trusted_Connection=True;MultipleActiveResultSets=true"
 ```
 
-#### 3. Configurar Azure Storage (Opcional)
+#### 3. Configurar almacenamiento de imágenes
 
-Si quieres usar Azure Storage para las imágenes:
+En **Development** (`ASPNETCORE_ENVIRONMENT=Development`) se usa `LocalFileStorage` automáticamente, sin conexión a Azure. Guarda los bytes recibidos en `Logistico_WebAPI/LogisticoWebAPI.Backend/wwwroot/uploads/{contenedor}/{guid}.jpg` (o `.png`). Las carpetas se crean automáticamente y los archivos de ejecución se excluyen de Git.
+
+- Las imágenes son **públicas**, sin autenticación, mediante `/uploads/{contenedor}/{archivo}` en el backend; no guardes documentos privados allí.
+- Se devuelven URLs absolutas con esquema, host, puerto y base de ruta de la petición actual, sin puertos fijos. Usa el backend por la dirección que también pueda alcanzar el navegador; detrás de un proxy, configura correctamente el host y esquema de la petición.
+- Solo se aceptan extensiones `.jpg` y `.png`; no se valida ni convierte el contenido de la imagen. Los nombres de contenedor deben ser simples, en minúsculas, sin rutas.
+- La edición elimina el archivo local anterior y guarda uno nuevo; borrar un archivo inexistente es idempotente. Las URLs de otros orígenes (incluido Azure) no se eliminan desde el almacenamiento local.
+- **No hay migración de referencias existentes**: las imágenes antiguas de Azure siguen dependiendo de su URL y disponibilidad en Azure. Cambiar de entorno no copia archivos ni reescribe URLs.
+- El disco puede ser efímero en contenedores o despliegues. Conserva copias de seguridad junto con los datos que referencian los archivos; borrar `uploads` pierde esas imágenes. No permitas que otros procesos creen enlaces simbólicos o modifiquen concurrentemente el árbol de almacenamiento.
+
+En **cualquier otro entorno** se conserva `FileStorage` (Azure Blob Storage) y se requiere `AZURE_STORAGE_CONNECTION` o `ConnectionStrings:AzureStorage`:
 
 ```json
 {
@@ -572,6 +581,7 @@ Logistica_WebAPI/
 │   │   └── SeedDb.cs                          # Datos semilla
 │   ├── Helpers/
 │   │   ├── IFileStorage.cs                    # Interfaz almacenamiento
+│   │   ├── LocalFileStorage.cs                # Disco local en Development
 │   │   └── FileStorage.cs                     # Implementación Azure Blob
 │   ├── Repositories/
 │   │   ├── Implementations/

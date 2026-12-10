@@ -17,6 +17,27 @@ namespace LogisticoWebAPI.Backend
 {
     public class Program
     {
+        public static void ConfigureFileStorage(WebApplicationBuilder builder)
+        {
+            if (builder.Environment.IsDevelopment())
+            {
+                var webRoot = Path.Combine(builder.Environment.ContentRootPath, "wwwroot");
+                Directory.CreateDirectory(webRoot);
+                builder.Environment.WebRootPath = webRoot;
+                builder.Environment.WebRootFileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(webRoot);
+                builder.Services.AddHttpContextAccessor();
+                builder.Services.AddScoped<IFileStorage, LocalFileStorage>();
+            }
+            else
+            {
+                var connection = Environment.GetEnvironmentVariable("AZURE_STORAGE_CONNECTION")
+                    ?? builder.Configuration.GetConnectionString("AzureStorage")
+                    ?? throw new InvalidOperationException("Azure Storage connection string not found.");
+                builder.Configuration["ConnectionStrings:AzureStorage"] = connection;
+                builder.Services.AddScoped<IFileStorage, FileStorage>();
+            }
+        }
+
         public static void Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
@@ -25,10 +46,6 @@ namespace LogisticoWebAPI.Backend
             var connectionString = Environment.GetEnvironmentVariable("LOGISTICO_DATABASE_CONNECTION")
                 ?? builder.Configuration.GetConnectionString("LogisticoDatabase")
                 ?? throw new InvalidOperationException("Database connection string not found.");
-
-            var azureStorageConnection = Environment.GetEnvironmentVariable("AZURE_STORAGE_CONNECTION")
-                ?? builder.Configuration.GetConnectionString("AzureStorage")
-                ?? throw new InvalidOperationException("Azure Storage connection string not found.");
 
             var jwtKey = Environment.GetEnvironmentVariable("JWT_SECRET_KEY")
                 ?? builder.Configuration["jwtKey"]
@@ -40,7 +57,6 @@ namespace LogisticoWebAPI.Backend
 
             // Agregar las configuraciones al contenedor de dependencias
             builder.Configuration["ConnectionStrings:LogisticoDatabase"] = connectionString;
-            builder.Configuration["ConnectionStrings:AzureStorage"] = azureStorageConnection;
             builder.Configuration["jwtKey"] = jwtKey;
             builder.Configuration["Mail:Password"] = mailPassword;
 
@@ -88,7 +104,7 @@ namespace LogisticoWebAPI.Backend
             builder.Services.AddDbContext<DataContext>(options =>
                 options.UseSqlServer(connectionString));
             builder.Services.AddTransient<SeedDb>();
-            builder.Services.AddScoped<IFileStorage, FileStorage>();
+            ConfigureFileStorage(builder);
             builder.Services.AddScoped<IMailHelper, MailHelper>();
             builder.Services.AddScoped<IEmailTemplateService, EmailTemplateService>();
 
@@ -168,7 +184,7 @@ namespace LogisticoWebAPI.Backend
             // middleware de headers de seguridad
             app.UseMiddleware<SecurityHeadersMiddleware>();
 
-            // Configurar HSTS en producción
+            // Configurar HSTS en producciÃ³n
             if (!app.Environment.IsDevelopment())
             {
                 app.UseHsts();
