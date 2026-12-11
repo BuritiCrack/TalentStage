@@ -41,6 +41,15 @@ namespace LogisticoWebAPI.Backend.Controllers
             return BadRequest();
         }
 
+        // Entity graph writes bypass membership authorization; use the narrow DTO routes instead.
+        [HttpPost]
+        public override Task<IActionResult> PostAsync(WorkGroup entity)
+            => Task.FromResult<IActionResult>(BadRequest("Utilice la ruta full para crear o editar grupos y la ruta members para agregar integrantes."));
+
+        [HttpPut]
+        public override Task<IActionResult> PutAsync(WorkGroup entity)
+            => Task.FromResult<IActionResult>(BadRequest("Utilice la ruta full para crear o editar grupos y la ruta members para agregar integrantes."));
+
         [HttpPost("full")]
         public async Task<IActionResult> PostAsync(WorkGroupDTO workGroupDTO)
         {

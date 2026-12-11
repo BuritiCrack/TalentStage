@@ -1,0 +1,27 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace LogisticoWebAPI.Shared.DTOs;
+
+public class AddWorkGroupMemberDTO
+{
+    [Required(ErrorMessage = "Debe seleccionar una persona.")]
+    [MaxLength(450)]
+    public string UserId { get; set; } = string.Empty;
+}
+
+public class WorkGroupPersonDTO
+{
+    public string UserId { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+}
+
+public class WorkGroupMembersDTO
+{
+    public int Id { get; set; }
+    public int EventId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string CoordinatorId { get; set; } = string.Empty;
+    public string CoordinatorName { get; set; } = string.Empty;
+    public List<WorkGroupPersonDTO> Members { get; set; } = [];
+    public List<WorkGroupPersonDTO> EligibleMembers { get; set; } = [];
+}
