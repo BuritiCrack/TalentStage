@@ -10,9 +10,9 @@ on:
 
 # Keep repository token defaults/restrictions; no production credentials are used.
 jobs:
-  validate-pr:
-    name: Branch and PR title
-    if: github.event_name == 'pull_request'
+  validate:
+    name: 1. Validation
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -22,12 +22,22 @@ jobs:
           node-version: '24'
       # Read event data from GITHUB_EVENT_PATH, never interpolate PR text in shell.
       - name: Validate branch name
+        if: github.event_name == 'pull_request'
         run: node .github/scripts/ci.mjs branch
       - name: Validate PR title
+        if: github.event_name == 'pull_request'
         run: node .github/scripts/ci.mjs title
+      - name: Test CI rules and workflow wiring
+        run: node --test .github/scripts/ci.test.mjs .github/scripts/ci-workflow.test.mjs
+      - name: Reject reruns and existing SHA candidates
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node .github/scripts/ci.mjs guard
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   build:
-    name: Build, tests and static analysis
+    name: 2. Build, test and package
+    needs: validate
     if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -39,13 +49,6 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: '8.0.x'
-      - name: Test CI rules and workflow wiring
-        run: node --test .github/scripts/ci.test.mjs .github/scripts/ci-workflow.test.mjs
-      - name: Reject reruns and existing SHA candidates
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: node .github/scripts/ci.mjs guard
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
       # One Release build, including built-in compiler analyzers. No format baseline gate.
       - name: Build and static analysis
         run: dotnet build Logistico_WebAPI/Logistico_WebAPI.sln -c Release -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:AnalysisLevel=8.0 -p:CodeAnalysisTreatWarningsAsErrors=true
@@ -93,7 +96,7 @@ jobs:
           ARTIFACT_DIGEST: ${{ steps.candidate.outputs.artifact-digest }}
 
   deployment-blocked:
-    name: Deployment blocked until hosting is selected
+    name: 3. Deploy (blocked until hosting is selected)
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 5

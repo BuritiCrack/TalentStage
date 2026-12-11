@@ -2,6 +2,30 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+test('validation gates build while deployment remains a separate fail-closed stage', async () => {
+  const workflow = await readFile('.github/workflows/ci-cd.yml', 'utf8');
+  const validation = workflow.split('  validate:')[1]?.split('  build:')[0];
+  assert.ok(validation, 'a dedicated validation job must precede build');
+  const build = workflow.split('  build:')[1].split('  deployment-blocked:')[0];
+  const deploy = workflow.split('  deployment-blocked:')[1];
+  assert.match(validation, /name: 1\. Validation/);
+  assert.match(validation, /github\.event_name == 'pull_request' \|\| \(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && !github\.event\.deleted\)/);
+  for (const command of ['branch', 'title']) {
+    const step = validation.split('      - name:').find(block => block.includes(`ci.mjs ${command}`));
+    assert.ok(step);
+    assert.match(step, /if: github.event_name == 'pull_request'/);
+  }
+  assert.match(validation, /node --test \.github\/scripts\/ci.test.mjs \.github\/scripts\/ci-workflow.test.mjs/);
+  assert.match(validation, /ci.mjs guard/);
+  assert.doesNotMatch(validation, /dotnet|upload-artifact/);
+  assert.match(build, /name: 2\. Build, test and package/);
+  assert.match(build, /needs: validate/);
+  assert.doesNotMatch(build, /ci.mjs (branch|title)|node --test/);
+  assert.match(deploy, /name: 3\. Deploy \(blocked until hosting is selected\)/);
+  assert.match(deploy, /github\.ref, 'refs\/tags\/'/);
+  assert.doesNotMatch(deploy, /needs:|dotnet|upload-artifact|download-artifact/);
+});
+
 test('candidate paths use runner context only in step environments', async () => {
   const workflow = await readFile('.github/workflows/ci-cd.yml', 'utf8');
   const build = workflow.split('  build:')[1].split('  deployment-blocked:')[0];

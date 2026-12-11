@@ -17,9 +17,28 @@ El único workflow es [ci-cd.yml](../../.github/workflows/ci-cd.yml). Valida PRs
 
 Los filtros `v*` no validan SemVer. Como todos los tags están bloqueados, no se implementa validación de release, descarga de candidatos ni integración productiva ficticia. Los tags ajenos al filtro tampoco tienen ruta de despliegue.
 
+## Stages y dependencias
+
+GitHub Actions representa los stages como jobs independientes, no como pasos dentro de un mismo job:
+
+```text
+PR / main:  1. Validation → 2. Build, test and package
+Tag v*:     3. Deploy (blocked until hosting is selected) → error explícito
+```
+
+| Stage | Responsabilidad | Dependencia |
+| --- | --- | --- |
+| `validate` | Convenciones de rama/título en PR, pruebas del helper/workflow y guard inicial de candidatos en `main` | Ninguna |
+| `build` | Compilación, analizadores y pruebas .NET; empaquetado y publicación del candidato sólo en `main` | `needs: validate` |
+| `deployment-blocked` | Rechazar tags sin compilar, descargar artefactos ni desplegar | Independiente: debe fallar aunque los stages de CI no apliquen al tag |
+
+Si la validación falla o se cancela, Build no comienza. Cada job tiene su propio runner: no se presupone que comparten disco. La compilación y el empaquetado permanecen juntos para reutilizar exactamente los binarios compilados, sin transferir `bin/obj` ni recompilar. Publicar un artefacto de Actions **no es desplegar**. No se agrega un stage vacío que finja un despliegue exitoso.
+
+El futuro despliegue, una vez autorizado el hosting, deberá consumir el candidato existente por SHA, nunca reconstruirlo. Ese diseño sigue diferido: por ahora los PRs y pushes a `main` omiten Deploy, mientras que los tags ejecutan su bloqueo explícito.
+
 ## Checks y convenciones
 
-Los checks que se deben exigir en GitHub son **Branch and PR title** y **Build, tests and static analysis**. El primero valida rama y título como pasos separados; el segundo agrupa compilación, análisis estático aplicable y pruebas. Un fallo impide que ese job termine satisfactoriamente. No hay `continue-on-error`.
+Los checks que se deben exigir en GitHub son **1. Validation** y **2. Build, test and package**. Sustituyen los nombres anteriores **Branch and PR title** y **Build, tests and static analysis**: si ya estaban configurados como obligatorios, hay que actualizar las protecciones externas antes de integrar. Este cambio no modifica los ajustes del repositorio. Un fallo impide que ese job termine satisfactoriamente. No hay `continue-on-error`.
 
 Tipos admitidos: `feat`, `fix`, `hotfix`, `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf`, `test`.
 
@@ -29,7 +48,7 @@ Tipos admitidos: `feat`, `fix`, `hotfix`, `build`, `chore`, `ci`, `docs`, `style
 
 Se usa Ubuntu para permitir pruebas de enlaces simbólicos de directorio sin elevación. Se compila una sola vez la solución .NET 8 en `Release`, con `EnableNETAnalyzers=true`, `RunAnalyzersDuringBuild=true`, `AnalysisLevel=8.0` y `CodeAnalysisTreatWarningsAsErrors=true`. Los diagnósticos de analizadores habilitados bloquean el build; no se impone un nuevo baseline de formato ni se convierten indiscriminadamente todos los warnings del compilador o NuGet en errores. Las pruebas usan `--no-build --no-restore -c Release`.
 
-Backend y frontend se publican secuencialmente con esa misma configuración y `--no-build --no-restore`. Todo ocurre en el mismo runner/job para reutilizar los binarios; no existe job de publicación que recompile. No se ejecutan la aplicación, SQL, SeedDb ni servicios productivos. No se inyectan secretos de producción en build o publish.
+Backend y frontend se publican secuencialmente con esa misma configuración y `--no-build --no-restore`. Compilación, pruebas .NET y empaquetado ocurren en el stage Build para reutilizar los binarios; Validation corre antes en otro runner. No existe job de publicación que recompile. No se ejecutan la aplicación, SQL, SeedDb ni servicios productivos. No se inyectan secretos de producción en build o publish.
 
 ## Identidad y retención
 
@@ -84,7 +103,7 @@ Este comando valida el workflow, incluidos los contextos de expresiones; no ejec
 
 No hay `gh` disponible ni autorización para modificar ajustes remotos. Este archivo y el workflow **no activan** las siguientes reglas:
 
-- [ ] Proteger `main`: PR obligatorio, prohibir push directo/force-push/borrado, historial lineal y checks **Branch and PR title** y **Build, tests and static analysis**. Sin bypass ordinario, incluidos hotfixes; sin exigir aprobación ajena para un único desarrollador.
+- [ ] Proteger `main`: PR obligatorio, prohibir push directo/force-push/borrado, historial lineal y checks **1. Validation** y **2. Build, test and package**. Sin bypass ordinario, incluidos hotfixes; sin exigir aprobación ajena para un único desarrollador.
 - [ ] Permitir sólo Squash and merge, conservar el título del PR como mensaje resultante y activar eliminación automática de ramas integradas.
 - [ ] Proteger tags publicados contra modificación/borrado y restringir su creación a identidades autorizadas. Recomendar tags anotados cuando se autorice liberar.
 - [ ] Comprobar disponibilidad de estas reglas según plan y permisos, lectura de Actions API y política de retención. Reportar cualquier limitación real.
