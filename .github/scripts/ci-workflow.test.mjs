@@ -2,6 +2,21 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+test('candidate paths use runner context only in step environments', async () => {
+  const workflow = await readFile('.github/workflows/ci-cd.yml', 'utf8');
+  const build = workflow.split('  build:')[1].split('  deployment-blocked:')[0];
+  // GitHub rejects runner context in jobs.<job>.env before any job executes.
+  assert.doesNotMatch(build.split('    steps:')[0], /\$\{\{\s*runner\./);
+  const steps = build.split('      - name:').slice(1);
+  const consumers = steps.filter(step => /dotnet publish|ci\.mjs manifest/.test(step));
+  assert.equal(consumers.length, 3);
+  for (const step of consumers) {
+    assert.match(step, /\n        env:\r?\n          CANDIDATE_DIR: \$\{\{ runner\.temp \}\}\/candidate\r?\n/);
+  }
+  const upload = steps.find(step => /uses: actions\/upload-artifact@/.test(step));
+  assert.match(upload, /path: \$\{\{ runner\.temp \}\}\/candidate/);
+});
+
 test('workflow wiring keeps candidates main-only and tags blocked without rebuilding', async () => {
   const workflow = await readFile('.github/workflows/ci-cd.yml', 'utf8');
   assert.match(workflow, /types: \[opened, synchronize, reopened, edited, ready_for_review\]/);

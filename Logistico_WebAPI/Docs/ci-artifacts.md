@@ -70,7 +70,15 @@ dotnet publish Logistico_WebAPI/LogisticoWebAPI.Frontend/LogisticoWebAPI.Fronten
 git diff --check
 ```
 
-Sin `-o`, las publicaciones locales quedan en `bin/Release/.../publish`, ignorado por Git. En CI el candidato vive en `runner.temp`. Los tests del helper usan temporales del sistema con limpieza en teardown y fixtures de API; no suben artefactos reales. `node .github/scripts/ci.mjs help` enumera los comandos. `guard` requiere contexto GitHub y token de lectura; `manifest` usa `CANDIDATE_DIR`; `metadata` usa `ARTIFACT_ID`, `ARTIFACT_DIGEST` y `GITHUB_STEP_SUMMARY`. No ejecutar manualmente estos comandos con credenciales productivas.
+Sin `-o`, las publicaciones locales quedan en `bin/Release/.../publish`, ignorado por Git. En CI el candidato vive en `runner.temp`. `CANDIDATE_DIR` se define en el `env` de los pasos de publicación y manifiesto: GitHub permite el contexto `runner` allí, pero no en `jobs.<job>.env`. Los tests del helper usan temporales del sistema con limpieza en teardown y fixtures de API; no suben artefactos reales. `node .github/scripts/ci.mjs help` enumera los comandos. `guard` requiere contexto GitHub y token de lectura; `manifest` usa `CANDIDATE_DIR`; `metadata` usa `ARTIFACT_ID`, `ARTIFACT_DIGEST` y `GITHUB_STEP_SUMMARY`. No ejecutar manualmente estos comandos con credenciales productivas.
+
+Para validar la sintaxis y disponibilidad de contextos de GitHub antes del push, usar [actionlint](https://github.com/rhysd/actionlint) 1.7.7:
+
+```bash
+actionlint -shellcheck= -pyflakes= .github/workflows/ci-cd.yml
+```
+
+Este comando valida el workflow, incluidos los contextos de expresiones; no ejecuta jobs ni sube artefactos. Los flags desactivan únicamente las integraciones externas de ShellCheck y Pyflakes, no la validación de GitHub Actions.
 
 ## Configuración externa pendiente (no aplicada ni verificable aquí)
 
