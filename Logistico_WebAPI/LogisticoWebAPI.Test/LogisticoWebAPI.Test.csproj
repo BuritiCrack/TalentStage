@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LogisticoWebAPI.Backend\LogisticoWebAPI.Backend.csproj" />
+    <ProjectReference Include="..\LogisticoWebAPI.Frontend\LogisticoWebAPI.Frontend.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,6 +1,7 @@
 using CurrieTechnologies.Razor.SweetAlert2;
 using LogisticoWebAPI.Frontend.Repositories;
 using LogisticoWebAPI.Shared.Entities;
+using LogisticoWebAPI.Shared.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using System.Net;
@@ -16,6 +17,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         private bool IsLoading { get; set; } = true;
         public List<WorkGroupMember> Members { get; set; } = [];
         private string EventName { get; set; } = string.Empty;
+        private CurrentUserDTO? CurrentUser;
         [Inject] public IRepository Repository { get; set; } = null!;
         [Inject] private NavigationManager NavigationManager { get; set; } = null!;
         [Inject] private SweetAlertService SweetAlertService { get; set; } = null!;
@@ -25,9 +27,29 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         protected override async Task OnInitializedAsync()
         {
+            await LoadCurrentUserAsync();
             await LoadAsync();
             await LoadEventInfoAsycn();
             //await LoadMembersASync();
+        }
+
+        private bool CanManage(WorkGroup group) => CurrentUser is not null &&
+            (CurrentUser.UserType is "Admin" or "SuperAdmin" ||
+             (CurrentUser.UserType == "Coordinator" && !string.IsNullOrEmpty(CurrentUser.UserId) &&
+              CurrentUser.UserId == group.CoordinatorId));
+
+        private async Task LoadCurrentUserAsync()
+        {
+            CurrentUser = null;
+            try
+            {
+                var response = await Repository.GetAsync<CurrentUserDTO>("api/accounts/currentuser");
+                if (!response.Error) CurrentUser = response.Response;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                // Keep the listing available, but never infer membership permissions on lookup failure.
+            }
         }
 
         private async Task OnFilterChangedAsync(string filter)

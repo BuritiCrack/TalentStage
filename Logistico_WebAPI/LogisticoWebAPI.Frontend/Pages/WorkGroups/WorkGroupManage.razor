@@ -1,0 +1,77 @@
+@page "/workgroups/manage/{GroupId:int}"
+
+<PageTitle>Integrantes del grupo</PageTitle>
+<div class="page-header">
+    <div class="header-content">
+        <i class="bi bi-people-fill header-icon"></i>
+        <h3 class="header-title">Gestionar integrantes</h3>
+    </div>
+</div>
+
+@if (IsLoading)
+{
+    <Loading />
+}
+else
+{
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger" role="alert">@Error</div>
+    }
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success" role="status">@Success</div>
+    }
+    @if (Group is not null)
+    {
+        <div class="card mb-3">
+            <div class="card-body">
+                <h4>@Group.Name</h4>
+                <p><strong>Coordinador:</strong> @Group.CoordinatorName</p>
+                <h5>Integrantes (@Group.Members.Count)</h5>
+                @if (Group.Members.Count == 0)
+                {
+                    <p>No hay integrantes en este grupo.</p>
+                }
+                else
+                {
+                    <ul class="list-group">
+                        @foreach (var person in Group.Members)
+                        {
+                            <li class="list-group-item" @key="person.UserId">@person.FullName</li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+        @if (Group.EligibleMembers.Count == 0)
+        {
+            <div class="alert alert-info">No hay personas aceptadas disponibles para agregar en este evento.</div>
+        }
+        else
+        {
+            <EditForm Model="NewMember" OnValidSubmit="AddAsync">
+                <DataAnnotationsValidator />
+                <div class="mb-3">
+                    <label for="workgroup-member" class="form-label">Persona aceptada en este evento</label>
+                    <InputSelect id="workgroup-member" class="form-select" @bind-Value="NewMember.UserId" disabled="@IsSaving">
+                        <option value="">-- Seleccione una persona --</option>
+                        @foreach (var person in Group.EligibleMembers)
+                        {
+                            <option value="@person.UserId">@person.FullName</option>
+                        }
+                    </InputSelect>
+                    <ValidationMessage For="@(() => NewMember.UserId)" />
+                </div>
+                <button type="submit" class="btn btn-primary mb-3" disabled="@IsSaving">
+                    @(IsSaving ? "Agregando..." : "Agregar integrante")
+                </button>
+            </EditForm>
+        }
+        <a class="btn btn-secondary" href="/events/workgroups/@Group.EventId">Volver a grupos del evento</a>
+    }
+    else
+    {
+        <a class="btn btn-secondary" href="/events">Volver a eventos</a>
+    }
+}
