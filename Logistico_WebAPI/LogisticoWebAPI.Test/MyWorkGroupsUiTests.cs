@@ -106,7 +106,43 @@ public class MyWorkGroupsUiTests
             StringAssert.Contains(html(), "Postularme");
             StringAssert.Contains(html(), "Evento visible");
             return Task.CompletedTask;
-        });
+        }, role: "Coordinator");
+    }
+
+    [DataTestMethod]
+    [DataRow("Admin")]
+    [DataRow("SuperAdmin")]
+    [DataRow("User")]
+    public async Task ExistingEventPageHidesOwnGroupsForNonCoordinatorsWithoutRemovingRoleActions(string role)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = url => url switch
+            {
+                "api/events?page=1" => new List<Event> { new() { Id = 3, Name = "Evento visible" } },
+                "api/events/totalpages" => 1,
+                "api/eventapplications/myapplications" => new List<EventUser>(),
+                _ => throw new NotSupportedException(url)
+            }
+        };
+        await AdministrationUiHarness.WithAsync<EventsIndex>(repository, [], (html, _) =>
+        {
+            Assert.IsFalse(html().Contains("href=\"/workgroups/mine\""));
+            Assert.IsFalse(html().Contains("Mis grupos de trabajo"));
+            StringAssert.Contains(html(), "Evento visible");
+            if (role == "User")
+            {
+                StringAssert.Contains(html(), "Postularme");
+            }
+            else
+            {
+                StringAssert.Contains(html(), "href=\"/events/create\"");
+                StringAssert.Contains(html(), "href=\"/events/workgroups/3\"");
+                StringAssert.Contains(html(), "Grupos de Trabajo");
+            }
+            Assert.AreEqual(0, repository.Writes.Count);
+            return Task.CompletedTask;
+        }, role: role);
     }
 }
 
