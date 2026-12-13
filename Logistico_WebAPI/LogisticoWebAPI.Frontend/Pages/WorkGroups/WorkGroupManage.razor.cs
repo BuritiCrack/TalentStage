@@ -11,7 +11,7 @@ public partial class WorkGroupManage
     [Parameter] public int GroupId { get; set; }
     [Inject] public IRepository Repository { get; set; } = null!;
     private WorkGroupMembersDTO? Group;
-    private AddWorkGroupMemberDTO NewMember = new();
+    private AddWorkGroupMembersDTO NewMember = new();
     private bool IsLoading = true;
     private bool IsSaving;
     private string? Error;
@@ -45,7 +45,7 @@ public partial class WorkGroupManage
         }
     }
 
-    private async Task AddAsync()
+    private async Task RemoveAsync(string userId)
     {
         if (IsSaving) return;
         IsSaving = true;
@@ -53,7 +53,7 @@ public partial class WorkGroupManage
         Success = null;
         try
         {
-            var response = await Repository.PostAsync($"api/workgroups/{GroupId}/members", NewMember);
+            var response = await Repository.DeleteAsync<object>($"api/workgroups/{GroupId}/members/{Uri.EscapeDataString(userId)}");
             if (response.Error)
             {
                 Error = await response.GetErrorMessageAsync();
@@ -62,7 +62,38 @@ public partial class WorkGroupManage
             }
             NewMember = new();
             await LoadAsync();
-            if (Group is not null) Success = "Integrante agregado al grupo.";
+            if (Group is not null) Success = "Integrante eliminado del grupo.";
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            Error = "No se pudo confirmar la baja. Actualice la página antes de volver a intentarlo.";
+            Group = null;
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        if (IsSaving) return;
+        IsSaving = true;
+        Error = null;
+        Success = null;
+        try
+        {
+            var count = NewMember.UserIds.Length;
+            var response = await Repository.PostAsync($"api/workgroups/{GroupId}/members/batch", NewMember);
+            if (response.Error)
+            {
+                Error = await response.GetErrorMessageAsync();
+                if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Forbidden) Group = null;
+                return;
+            }
+            NewMember = new();
+            await LoadAsync();
+            if (Group is not null) Success = count == 1 ? "Integrante agregado al grupo." : "Integrantes agregados al grupo.";
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {

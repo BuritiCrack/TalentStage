@@ -1,0 +1,37 @@
+@page "/workgroups/mine"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+<div class="page-header">
+    <h3>Mis grupos de trabajo</h3>
+</div>
+<a class="btn btn-secondary mb-3" href="/events">Volver a Eventos</a>
+
+@if (IsLoading)
+{
+    <p role="status">Cargando grupos de trabajo...</p>
+}
+else if (!string.IsNullOrEmpty(Error))
+{
+    <div class="alert alert-danger" role="alert">@Error</div>
+}
+else if (Groups.Count == 0)
+{
+    <div class="alert alert-info">No perteneces a ningún grupo de trabajo.</div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        @foreach (var group in Groups)
+        {
+            <div class="col" @key="group.Id">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h5 class="card-title">@group.Name</h5>
+                        <p class="card-text"><strong>Evento:</strong> @group.EventName</p>
+                        <p class="card-text"><strong>Coordinador:</strong> @group.CoordinatorName</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

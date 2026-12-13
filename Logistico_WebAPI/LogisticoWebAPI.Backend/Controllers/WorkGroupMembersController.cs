@@ -36,9 +36,7 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
             .OrderBy(m => m.User!.FirstName).ThenBy(m => m.User!.LastName).ThenBy(m => m.UserId)
             .Select(m => new WorkGroupPersonDTO { UserId = m.UserId, FullName = m.User!.FirstName + " " + m.User.LastName })
             .ToListAsync();
-        result.EligibleMembers = await context.EventUsers
-            .Where(a => a.EventId == group.EventId && a.Status == ApplicationStatus.Accepted
-                && !context.WorkGroupMembers.Any(m => m.WorkGroupId == groupId && m.UserId == a.UserId))
+        result.EligibleMembers = await AcceptedApplications(group)
             .OrderBy(a => a.User!.FirstName).ThenBy(a => a.User!.LastName).ThenBy(a => a.UserId)
             .Select(a => new WorkGroupPersonDTO { UserId = a.UserId, FullName = a.User!.FirstName + " " + a.User.LastName })
             .ToListAsync();
@@ -52,27 +50,75 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
         if (group is null) return NotFound("Grupo de trabajo no encontrado.");
         if (!await CanManageAsync(group)) return Forbid();
         if (string.IsNullOrWhiteSpace(member.UserId)) return BadRequest(Ineligible);
-        var person = await context.EventUsers
-            .Where(a => a.EventId == group.EventId && a.UserId == member.UserId && a.Status == ApplicationStatus.Accepted)
+        // Preserve the existing duplicate response, including historical cross-role rows.
+        if (await context.WorkGroupMembers.AnyAsync(m => m.WorkGroupId == groupId && m.UserId == member.UserId))
+            return Conflict(Duplicate);
+        var person = await AcceptedApplications(group)
+            .Where(a => a.UserId == member.UserId)
             .Select(a => new WorkGroupPersonDTO { UserId = a.UserId, FullName = a.User!.FirstName + " " + a.User.LastName })
             .SingleOrDefaultAsync();
         if (person is null) return BadRequest(Ineligible);
-        if (await context.WorkGroupMembers.AnyAsync(m => m.WorkGroupId == groupId && m.UserId == member.UserId))
-            return Conflict(Duplicate);
 
-        var membership = new WorkGroupMember { WorkGroupId = groupId, UserId = person.UserId };
-        context.WorkGroupMembers.Add(membership);
+        if (!await SaveMembersAsync(groupId, [person.UserId])) return Conflict(Duplicate);
+        return Ok(person);
+    }
+
+    [HttpPost("batch")]
+    public async Task<IActionResult> PostBatchAsync(int groupId, AddWorkGroupMembersDTO members)
+    {
+        const string conflict = "Una o más personas ya no son elegibles para este grupo.";
+        var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
+        if (group is null) return NotFound("Grupo de trabajo no encontrado.");
+        if (!await CanManageAsync(group)) return Forbid();
+        if (members.UserIds is null || members.UserIds.Length == 0)
+            return BadRequest("Debe seleccionar al menos una persona.");
+        if (members.UserIds.Any(string.IsNullOrWhiteSpace)) return Conflict(conflict);
+        var ids = members.UserIds.Distinct(StringComparer.Ordinal).ToArray();
+        var people = await AcceptedApplications(group)
+            .Where(a => ids.Contains(a.UserId))
+            .OrderBy(a => a.User!.FirstName).ThenBy(a => a.User!.LastName).ThenBy(a => a.UserId)
+            .Select(a => new WorkGroupPersonDTO { UserId = a.UserId, FullName = a.User!.FirstName + " " + a.User.LastName })
+            .ToListAsync();
+        if (people.Count != ids.Length) return Conflict(conflict);
+        // Nothing is tracked for insertion until the complete selection has passed validation.
+        if (!await SaveMembersAsync(groupId, ids)) return Conflict(conflict);
+        return Ok(people);
+    }
+
+    [HttpDelete("{userId}")]
+    public async Task<IActionResult> DeleteAsync(int groupId, string userId)
+    {
+        var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
+        if (group is null) return NotFound("Grupo de trabajo no encontrado.");
+        if (!await CanManageAsync(group)) return Forbid();
+        var membership = await context.WorkGroupMembers.SingleOrDefaultAsync(m => m.WorkGroupId == groupId && m.UserId == userId);
+        if (membership is null) return NotFound("Integrante no encontrado en este grupo.");
+        context.WorkGroupMembers.Remove(membership);
+        await context.SaveChangesAsync();
+        return NoContent();
+    }
+
+    private IQueryable<EventUser> AcceptedApplications(WorkGroup group)
+        => context.EventUsers.Where(a => a.EventId == group.EventId && a.Status == ApplicationStatus.Accepted
+            && !context.WorkGroups.Any(g => g.EventId == group.EventId && g.CoordinatorId == a.UserId)
+            && !context.WorkGroupMembers.Any(m => m.WorkGroup!.EventId == group.EventId && m.UserId == a.UserId));
+
+    private async Task<bool> SaveMembersAsync(int groupId, IEnumerable<string> userIds)
+    {
+        var memberships = userIds.Select(id => new WorkGroupMember { WorkGroupId = groupId, UserId = id }).ToArray();
+        context.WorkGroupMembers.AddRange(memberships);
         try
         {
+            // One SaveChanges is transactional on SQL Server: a batch cannot partially persist.
             await context.SaveChangesAsync();
+            return true;
         }
         catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 })
         {
-            // The existing unique (group, user) index also protects simultaneous duplicate requests.
-            context.Entry(membership).State = EntityState.Detached;
-            return Conflict(Duplicate);
+            // Preserve the existing unique-index protection for both single and batch requests.
+            foreach (var membership in memberships) context.Entry(membership).State = EntityState.Detached;
+            return false;
         }
-        return Ok(person);
     }
 
     private async Task<bool> CanManageAsync(WorkGroup group)

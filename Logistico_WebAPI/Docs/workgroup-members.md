@@ -1,6 +1,6 @@
 # Integrantes de grupos de trabajo
 
-Un evento puede tener varios grupos y cada grupo conserva un único coordinador. Una misma persona puede pertenecer a más de un grupo; esta funcionalidad no impone exclusividad entre grupos.
+Un evento puede tener varios grupos operativos y cada grupo conserva un único coordinador. Cada persona solo puede tener una asignación dentro del evento, como coordinador o integrante, nunca ambas. Esta regla sustituye la anterior autorización de pertenecer a varios grupos del mismo evento. Las asignaciones históricas no se eliminan automáticamente. Véase [Diseño](workgroup-design.md).
 
 ## Gestión
 
@@ -8,20 +8,23 @@ En **Eventos → Grupos de trabajo → Gestionar miembros**, el administrador (i
 
 - Consultar los integrantes actuales.
 - Elegir personas con postulación **Aceptada** en el mismo evento.
-- Agregar una persona al grupo, sin duplicar su membresía.
+- Agregar una o varias personas al grupo, sin duplicar su membresía.
+- Eliminar integrantes del grupo sin eliminar las personas ni sus otras membresías. Para cambiar de grupo, elimine el vínculo y agregue la persona al grupo destino.
 
-El enlace de gestión solo aparece para Admin/SuperAdmin o el coordinador asignado; se oculta si no se puede consultar el usuario actual, sin ocultar la lista de grupos. Ser coordinador de otro grupo no concede permiso. La API vuelve a comprobar la identidad, el grupo y la aceptación al agregar: manipular la selección del navegador no permite saltarse las reglas. No se implementan eliminación de integrantes, reasignación de coordinador ni bajas automáticas por cambios posteriores de postulación.
+El enlace de gestión solo aparece para Admin/SuperAdmin o el coordinador asignado; se oculta si no se puede consultar el usuario actual, sin ocultar la lista de grupos. Ser coordinador de otro grupo no concede permiso. La API vuelve a comprobar la identidad, el grupo y la aceptación al agregar: manipular la selección del navegador no permite saltarse las reglas. Los candidatos con cualquier membresía o coordinación del mismo evento quedan excluidos, incluido el coordinador del propio grupo; estar asignado en otro evento no impide participar. Esta regla se vuelve a evaluar en cada consulta y escritura, de modo que una reasignación de coordinador afecta de inmediato la autorización y la elegibilidad. No hay transferencias, promociones de rol ni bajas automáticas por cambios posteriores.
 
-Tras un alta confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite el alta automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
+Tras un alta o una baja confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite la escritura automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
 
 ## API
 
 | Método y ruta | Resultado |
 | --- | --- |
 | `GET /api/workgroups/{groupId}/members` | Datos del grupo/coordinador, integrantes y personas elegibles para agregar. |
-| `POST /api/workgroups/{groupId}/members` | Agrega el `userId` aceptado en ese evento. |
+| `POST /api/workgroups/{groupId}/members` | Conserva el alta individual de un `userId` elegible. |
+| `POST /api/workgroups/{groupId}/members/batch` | Agrega toda la selección `userIds` o no agrega nadie; devuelve identificadores y nombres. |
+| `DELETE /api/workgroups/{groupId}/members/{userId}` | Elimina solo la membresía; devuelve `204` sin cuerpo. |
 
-Cuerpo de alta:
+Cuerpo de alta individual:
 
 ```json
 { "userId": "id-de-la-persona" }
@@ -29,7 +32,19 @@ Cuerpo de alta:
 
 No se aceptan evento, coordinador ni grafos de usuarios en esta operación. Los datos de las personas se limitan a identificador y nombre completo; no se devuelven credenciales ni datos bancarios. Los errores no modifican la membresía: `400` para una persona no elegible, `403` para quien no administra el grupo, `404` para grupo inexistente y `409` para membresía duplicada. Sin autenticación, ASP.NET rechaza la solicitud con `401`.
 
-Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`; la edición no cambia el coordinador, el evento ni los miembros. Así se evita agregar miembros mediante un objeto anidado sin pasar por la operación protegida.
+Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
+
+## Selección múltiple y eliminación
+
+La pantalla permite seleccionar varias personas (Ctrl/Cmd para ampliar la selección) y ofrece **Eliminar integrante** junto a cada miembro. El servidor aplica las mismas restricciones a ambas rutas de alta:
+
+- Excluir candidatos que ya son integrantes o coordinadores de **cualquier grupo del mismo evento**, tanto al consultar como al escribir. Una asignación en otro evento no impide participar aquí. No se promueve automáticamente a un integrante a coordinador ni se elimina su membresía.
+- Seleccionar varias personas y enviar una única solicitud `POST /api/workgroups/{groupId}/members/batch`, con `{ "userIds": ["persona-1", "persona-2"] }`. La ruta individual anterior se conserva.
+- Validar toda la selección antes de guardar: una persona que dejó de ser elegible produce `409` y no se agrega nadie. El mensaje es `Una o más personas ya no son elegibles para este grupo.`. Una selección vacía produce `400`.
+- Eliminar únicamente el vínculo mediante `DELETE /api/workgroups/{groupId}/members/{userId}` (`204` sin cuerpo). Solo Admin/SuperAdmin o el coordinador asignado pueden hacerlo. La persona y sus otras membresías permanecen; después puede agregarse a otro grupo. No hay transferencias automáticas, cambios de rol ni revocaciones implícitas.
+- Refrescar tras escrituras confirmadas y mostrar los rechazos sin anunciar éxito; un `403` oculta los controles.
+
+Un lote con una membresía existente también produce `409` sin agregar a las demás personas. La API valida toda la selección antes de preparar las inserciones y usa un único guardado transaccional de EF Core en SQL Server. La restricción única existente protege contra duplicados simultáneos de la misma membresía `(grupo, persona)`, no contra asignaciones simultáneas entre grupos o roles del evento. El alta individual conserva `409` y `La persona ya pertenece a este grupo.` para una membresía ya existente, incluso histórica; otras personas no elegibles reciben `400` y `Solo se pueden agregar personas aceptadas en este evento.`. La eliminación requiere que exista el grupo y la membresía (`404` si no existen), pero no requiere que la persona siga siendo elegible para un alta.
 
 ## Verificación local
 
@@ -38,12 +53,12 @@ Desde la raíz del repositorio:
 ```bash
 # Desactivar la generación inicial del certificado SDK en el entorno local:
 export DOTNET_GENERATE_ASPNET_CERTIFICATE=false
-dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --filter FullyQualifiedName~WorkGroupManageTests --logger 'console;verbosity=minimal'
+dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --filter 'FullyQualifiedName~WorkGroupMembersTests|FullyQualifiedName~WorkGroupManageTests' --logger 'console;verbosity=minimal'
 dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --logger 'console;verbosity=minimal'
 dotnet build Logistico_WebAPI/Logistico_WebAPI.sln --no-restore -c Release -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:AnalysisLevel=8.0 -p:CodeAnalysisTreatWarningsAsErrors=true
 ```
 
-Las pruebas de membresía usan EF Core InMemory, exclusivamente en el proyecto de tests, con una base nueva por caso. Comprueban autorización, aceptación por evento, duplicados, múltiples grupos y preservación observable tras rechazos mediante las acciones públicas del controlador. Incluyen un servidor HTTP de prueba aislado con autenticación JWT real para comprobar el middleware y las rutas protegidas; no arrancan el `Program` de producción ni `SeedDb`.
+Las pruebas de membresía usan EF Core InMemory, exclusivamente en el proyecto de tests, con una base nueva por caso. Comprueban autorización, aceptación por evento, duplicados, exclusividad entre grupos y roles, participación en otros eventos, conservación de registros históricos y preservación observable tras rechazos mediante las acciones públicas del controlador. Incluyen un servidor HTTP de prueba aislado con autenticación JWT real para comprobar el middleware y las rutas protegidas; no arrancan el `Program` de producción ni `SeedDb`.
 
 Las pruebas de interfaz renderizan los componentes reales con `HtmlRenderer` y un `IRepository` simulado, sin paquetes de UI adicionales. Comprueban integrantes/candidatos, estados vacío/prohibido, visibilidad por rol y coordinador, conservación de enlaces/filtro/listado y callbacks públicos del formulario (refresco, selección, rechazo, envío simultáneo y respuesta incierta). No son clics ni una comprobación visual en navegador.
 

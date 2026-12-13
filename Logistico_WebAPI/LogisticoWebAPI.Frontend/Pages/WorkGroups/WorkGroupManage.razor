@@ -38,7 +38,13 @@ else
                     <ul class="list-group">
                         @foreach (var person in Group.Members)
                         {
-                            <li class="list-group-item" @key="person.UserId">@person.FullName</li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center" @key="person.UserId">
+                                <span>@person.FullName</span>
+                                <EditForm Model="person" OnValidSubmit="@(() => RemoveAsync(person.UserId))">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm" disabled="@IsSaving"
+                                            aria-label="@($"Eliminar integrante {person.FullName}")">Eliminar integrante</button>
+                                </EditForm>
+                            </li>
                         }
                     </ul>
                 }
@@ -53,15 +59,16 @@ else
             <EditForm Model="NewMember" OnValidSubmit="AddAsync">
                 <DataAnnotationsValidator />
                 <div class="mb-3">
-                    <label for="workgroup-member" class="form-label">Persona aceptada en este evento</label>
-                    <InputSelect id="workgroup-member" class="form-select" @bind-Value="NewMember.UserId" disabled="@IsSaving">
-                        <option value="">-- Seleccione una persona --</option>
+                    <label for="workgroup-member" class="form-label">Personas aceptadas en este evento</label>
+                    <InputSelect id="workgroup-member" class="form-select" @bind-Value="NewMember.UserIds" multiple disabled="@IsSaving"
+                                 aria-describedby="workgroup-member-help">
                         @foreach (var person in Group.EligibleMembers)
                         {
                             <option value="@person.UserId">@person.FullName</option>
                         }
                     </InputSelect>
-                    <ValidationMessage For="@(() => NewMember.UserId)" />
+                    <div id="workgroup-member-help" class="form-text">Seleccione una o varias personas. Use Ctrl o Cmd para ampliar la selección.</div>
+                    <ValidationMessage For="@(() => NewMember.UserIds)" />
                 </div>
                 <button type="submit" class="btn btn-primary mb-3" disabled="@IsSaving">
                     @(IsSaving ? "Agregando..." : "Agregar integrante")

@@ -1,0 +1,33 @@
+# Grupos como áreas operativas del evento
+
+El objetivo es distribuir personas entre áreas de trabajo: requisa en la entrada, perímetro, ingreso a arena o estadio, gramilla y ubicación del público. Un grupo representa un área con un coordinador responsable y sus integrantes; no es una agenda de turnos ni una tarea individual.
+
+## Regla vigente
+
+**Una persona tiene una sola asignación por evento**, como coordinador o integrante. La exclusividad incluye roles distintos y el mismo grupo: un integrante no se convierte en coordinador mientras conserve su membresía. Esta decisión sustituye expresamente la anterior autorización de pertenecer a varios grupos del mismo evento.
+
+- Los integrantes deben tener postulación Accepted en el mismo evento; para reasignar coordinación se conserva además el rol Coordinator persistido. No se cambia la política de roles de creación.
+- Los selectores excluyen cualquier membresía o coordinación del evento; las rutas de escritura revalidan, aunque el cliente envíe una selección antigua o manipulada.
+- Admin/SuperAdmin persistidos administran nombre y coordinador. El coordinador asignado gestiona integrantes, no la administración del grupo. La reasignación actualiza inmediatamente ese permiso; no cambia roles globales.
+- Un lote se valida completo antes de preparar inserciones y usa un solo SaveChanges: si una persona ya está asignada, no se agrega ninguna, aunque otra sea elegible.
+- Las asignaciones de otros eventos no bloquean la participación. El evento del grupo no se cambia al editar.
+- No se borran asignaciones históricas incompatibles. Mantener al coordinador actual al editar sigue permitido. La consulta personal conserva los vínculos históricos.
+- Eliminar un integrante elimina solo el vínculo, nunca la persona. Una transferencia requiere retirar primero la asignación anterior; no hay limpieza, promoción ni traslado automáticos.
+
+## Recorrido de comprobación
+
+| Área | Selección y defensa en servidor |
+|---|---|
+| Creación | `GET /api/workgroups/Coordinators/{eventId}` excluye ocupados; `POST /api/workgroups/full` rechaza coordinador con asignación del evento. |
+| Administración | `GET/PUT /api/workgroups/{id}/administration` mantiene al coordinador actual y bloquea nuevas asignaciones ocupadas sin cambiar nombre ni membresías al rechazar. |
+| Integrantes | `GET/POST /api/workgroups/{id}/members` y `POST .../batch` excluyen membresías y coordinaciones del evento. El duplicado individual conserva su `409` y mensaje anterior. |
+
+Por ejemplo: quien integra Perímetro no aparece para Entrada ni como nuevo coordinador de Perímetro; tampoco puede agregarse con un POST directo. Quien coordina Entrada no aparece en los otros selectores del evento. Ambas personas pueden participar en otro evento si cumplen sus requisitos.
+
+Las regresiones están en `WorkGroupMembersTests` (incluidos `WorkGroupMembersHttpTests.cs` y `WorkGroupExclusivityTests.cs`) y `WorkGroupAdministrationTests`. Comprueban interfaces públicas, mensajes y estado observable tras rechazos, lotes mixtos, otros eventos y edición sin cambiar el coordinador histórico. Los resultados de ejecución se entregan por separado; este documento no declara aprobación de revisión independiente ni nativa.
+
+## Límites y fuera de alcance
+
+No hay migración ni restricción nueva por persona/evento. El índice existente solo garantiza unicidad por grupo/persona: las consultas previas no garantizan exclusividad entre solicitudes simultáneas de grupos o roles distintos. Las pruebas InMemory/HTTP no prueban traducción, aislamiento ni concurrencia en SQL Server; no se ejecutó SQL en vivo. La comprobación visual en navegador queda separada.
+
+No se implementan horarios, turnos, programación de tareas, reasignaciones masivas, limpieza histórica ni cambios de roles. Detalles de uso y errores: [integrantes](workgroup-members.md) y [administración](workgroup-administration.md).

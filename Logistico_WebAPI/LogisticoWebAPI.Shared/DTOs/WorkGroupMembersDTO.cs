@@ -9,6 +9,13 @@ public class AddWorkGroupMemberDTO
     public string UserId { get; set; } = string.Empty;
 }
 
+public class AddWorkGroupMembersDTO
+{
+    [Required(ErrorMessage = "Debe seleccionar al menos una persona.")]
+    [MinLength(1, ErrorMessage = "Debe seleccionar al menos una persona.")]
+    public string[] UserIds { get; set; } = [];
+}
+
 public class WorkGroupPersonDTO
 {
     public string UserId { get; set; } = string.Empty;

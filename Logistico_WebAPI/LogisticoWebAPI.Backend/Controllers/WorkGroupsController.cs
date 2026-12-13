@@ -64,6 +64,8 @@ namespace LogisticoWebAPI.Backend.Controllers
         [HttpPut("full")]
         public async Task<IActionResult> PutAsync(WorkGroupDTO workGroupDTO)
         {
+            if (User.Identity?.IsAuthenticated != true ||
+                !await _workGroupsUnitOfWork.IsAdministratorAsync(User.Identity.Name)) return Forbid();
             var response = await _workGroupsUnitOfWork.UpdateAsync(workGroupDTO);
             if (response.WasSuccess)
             {

@@ -8,6 +8,12 @@ namespace LogisticoWebAPI.Backend.UnitsOfWork.Interfaces
     {
         Task<ActionResponse<WorkGroup>> GetAsync(int id);
 
+        Task<bool> IsAdministratorAsync(string? email);
+
+        Task<ActionResponse<WorkGroupAdministrationDTO>> GetAdministrationAsync(int id);
+
+        Task<ActionResponse<WorkGroup>> AdministerAsync(int id, WorkGroupAdministrationDTO request);
+
         Task<ActionResponse<WorkGroup>> AddAsync(WorkGroupDTO workGroupDTO);
 
         Task<ActionResponse<WorkGroup>> UpdateAsync(WorkGroupDTO workGroupDTO);

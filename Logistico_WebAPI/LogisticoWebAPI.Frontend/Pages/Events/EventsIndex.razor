@@ -1,6 +1,13 @@
 ﻿@page "/events"
 
 <div class="d-flex justify-content-between align-items-center mb-3">
+    <AuthorizeView>
+        <Authorized>
+            <a class="btn btn-info" href="/workgroups/mine">
+                <i class="fa fa-users"></i> Mis grupos de trabajo
+            </a>
+        </Authorized>
+    </AuthorizeView>
     <AuthorizeView Roles="Admin,SuperAdmin">
         <Authorized>
             <a class="btn btn-primary" href="/events/create">
