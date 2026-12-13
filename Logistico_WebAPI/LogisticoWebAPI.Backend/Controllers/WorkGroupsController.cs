@@ -50,9 +50,19 @@ namespace LogisticoWebAPI.Backend.Controllers
         public override Task<IActionResult> PutAsync(WorkGroup entity)
             => Task.FromResult<IActionResult>(BadRequest("Utilice la ruta full para crear o editar grupos y la ruta members para agregar integrantes."));
 
+        [HttpDelete("{id}")]
+        public override async Task<IActionResult> DeleteAsync(int id)
+        {
+            if (User.Identity?.IsAuthenticated != true ||
+                !await _workGroupsUnitOfWork.IsAdministratorAsync(User.Identity.Name)) return Forbid();
+            return await base.DeleteAsync(id);
+        }
+
         [HttpPost("full")]
         public async Task<IActionResult> PostAsync(WorkGroupDTO workGroupDTO)
         {
+            if (User.Identity?.IsAuthenticated != true ||
+                !await _workGroupsUnitOfWork.IsAdministratorAsync(User.Identity.Name)) return Forbid();
             var response = await _workGroupsUnitOfWork.AddAsync(workGroupDTO);
             if (response.WasSuccess)
             {

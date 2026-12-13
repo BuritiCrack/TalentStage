@@ -8,7 +8,7 @@ using System.Net;
 
 namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 {
-    [Authorize(Roles = "Admin,SuperAdmin,Coordinator")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public partial class WorkGroupsIndex
     {
         private int CurrentPage = 1;
@@ -28,15 +28,14 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         protected override async Task OnInitializedAsync()
         {
             await LoadCurrentUserAsync();
+            if (!IsAdministrator) return;
             await LoadAsync();
             await LoadEventInfoAsycn();
             //await LoadMembersASync();
         }
 
-        private bool CanManage(WorkGroup group) => CurrentUser is not null &&
-            (CurrentUser.UserType is "Admin" or "SuperAdmin" ||
-             (CurrentUser.UserType == "Coordinator" && !string.IsNullOrEmpty(CurrentUser.UserId) &&
-              CurrentUser.UserId == group.CoordinatorId));
+        private bool IsAdministrator => CurrentUser?.UserType is "Admin" or "SuperAdmin";
+        private bool CanManage(WorkGroup group) => IsAdministrator;
 
         private async Task LoadCurrentUserAsync()
         {
@@ -48,7 +47,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             }
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
             {
-                // Keep the listing available, but never infer membership permissions on lookup failure.
+                // Fail closed: administrative controls require a successful current-user lookup.
             }
         }
 
@@ -74,6 +73,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         private async Task LoadAsync(int page = 1)
         {
+            if (!IsAdministrator) return;
             if (!string.IsNullOrWhiteSpace(Page))
             {
                 page = Convert.ToInt32(Page);
@@ -133,13 +133,14 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         private async Task DeleteAsync(WorkGroup workGroup)
         {
+            if (!IsAdministrator) return;
             var result = await SweetAlertService.FireAsync(new SweetAlertOptions
             {
-                Title = "¿Estás seguro?",
-                Text = $"¿Deseas eliminar el grupo de trabajo '{workGroup.Name}'?",
+                Title = "Â¿EstÃ¡s seguro?",
+                Text = $"Â¿Deseas eliminar el grupo de trabajo '{workGroup.Name}'?",
                 Icon = SweetAlertIcon.Warning,
                 ShowCancelButton = true,
-                ConfirmButtonText = "Sí, eliminar",
+                ConfirmButtonText = "SÃ­, eliminar",
                 CancelButtonText = "Cancelar"
             });
 

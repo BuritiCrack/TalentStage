@@ -2,6 +2,7 @@ using LogisticoWebAPI.Frontend.Repositories;
 using LogisticoWebAPI.Shared.DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 
 namespace LogisticoWebAPI.Frontend.Pages.WorkGroups;
 
@@ -10,6 +11,8 @@ public partial class WorkGroupManage
 {
     [Parameter] public int GroupId { get; set; }
     [Inject] public IRepository Repository { get; set; } = null!;
+    [CascadingParameter] public Task<AuthenticationState>? AuthenticationStateTask { get; set; }
+    private bool IsAdministrator;
     private WorkGroupMembersDTO? Group;
     private AddWorkGroupMembersDTO NewMember = new();
     private bool IsLoading = true;
@@ -19,6 +22,9 @@ public partial class WorkGroupManage
 
     protected override async Task OnParametersSetAsync()
     {
+        var actor = AuthenticationStateTask is null ? null : (await AuthenticationStateTask).User;
+        IsAdministrator = actor?.IsInRole("Coordinator") != true &&
+            (actor?.IsInRole("Admin") == true || actor?.IsInRole("SuperAdmin") == true);
         Success = null;
         NewMember = new();
         await LoadAsync();

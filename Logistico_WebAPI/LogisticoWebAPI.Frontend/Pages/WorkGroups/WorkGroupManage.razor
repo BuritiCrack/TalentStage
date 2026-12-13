@@ -75,10 +75,19 @@ else
                 </button>
             </EditForm>
         }
-        <a class="btn btn-secondary" href="/events/workgroups/@Group.EventId">Volver a grupos del evento</a>
+        @if (IsAdministrator)
+        {
+            <a class="btn btn-secondary" href="/events/workgroups/@Group.EventId">Volver a grupos del evento</a>
+        }
+        else
+        {
+            <a class="btn btn-secondary" href="/workgroups/mine">Volver a mis grupos de trabajo</a>
+        }
     }
     else
     {
-        <a class="btn btn-secondary" href="/events">Volver a eventos</a>
+        <a class="btn btn-secondary" href="@(IsAdministrator ? "/events" : "/workgroups/mine")">
+            @(IsAdministrator ? "Volver a eventos" : "Volver a mis grupos de trabajo")
+        </a>
     }
 }

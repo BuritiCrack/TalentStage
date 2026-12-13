@@ -44,6 +44,34 @@ public class MyWorkGroupsUiTests
         });
     }
 
+    [TestMethod]
+    public async Task PersonalPageLinksOnlyCoordinatedGroupsToExistingMemberManagement()
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = url => url == "api/myworkgroups" ? new List<MyWorkGroupDTO>
+            {
+                new() { Id = 1, Name = "Entrada", EventName = "Evento uno", CanManageMembers = true },
+                new() { Id = 2, Name = "Perímetro", EventName = "Evento dos", CanManageMembers = false }
+            } : throw new NotSupportedException(url)
+        };
+        await AdministrationUiHarness.WithAsync<MyWorkGroups>(repository, [], (html, _) =>
+        {
+            StringAssert.Contains(html(), "href=\"/workgroups/manage/1\"");
+            StringAssert.Contains(html(), "Gestionar integrantes");
+            StringAssert.Contains(html(), "Sos coordinador");
+            Assert.IsFalse(html().Contains("/workgroups/manage/2"));
+            Assert.IsFalse(html().Contains("/workgroups/edit/"));
+            Assert.AreEqual(1, html().Split("Gestionar integrantes").Length - 1);
+            Assert.AreEqual(1, html().Split("Sos coordinador").Length - 1);
+            StringAssert.Contains(html(), "Entrada");
+            StringAssert.Contains(html(), "Perímetro");
+            CollectionAssert.AreEqual(new[] { "api/myworkgroups" }, repository.Requests.ToArray());
+            Assert.AreEqual(0, repository.Writes.Count);
+            return Task.CompletedTask;
+        }, role: "Coordinator");
+    }
+
     [DataTestMethod]
     [DataRow(200, "No perteneces a ningún grupo de trabajo.")]
     [DataRow(403, "Acceso prohibido")]

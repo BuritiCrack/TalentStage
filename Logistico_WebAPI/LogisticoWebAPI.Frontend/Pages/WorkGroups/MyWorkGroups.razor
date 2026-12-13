@@ -29,6 +29,11 @@ else
                         <h5 class="card-title">@group.Name</h5>
                         <p class="card-text"><strong>Evento:</strong> @group.EventName</p>
                         <p class="card-text"><strong>Coordinador:</strong> @group.CoordinatorName</p>
+                        @if (group.CanManageMembers)
+                        {
+                            <p><span class="badge bg-primary">Sos coordinador</span></p>
+                            <a class="btn btn-primary" href="@($"/workgroups/manage/{group.Id}")">Gestionar integrantes</a>
+                        }
                     </div>
                 </div>
             </div>

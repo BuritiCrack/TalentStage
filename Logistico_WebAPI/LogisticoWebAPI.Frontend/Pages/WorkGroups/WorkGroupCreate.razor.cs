@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 {
-    [Authorize(Roles = "Admin,SuperAdmin,Coordinator")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public partial class WorkGroupCreate
     {
         private WorkGroupDTO WorkGroupDTO = new();
@@ -25,14 +25,13 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         {
             await LoadCurrentUserAsync();
 
-            if (CurrentUser?.UserType == "Coordinator")
+            if (!IsAdministrator)
             {
-                WorkGroupDTO.CoordinatorId = CurrentUser.UserId;
+                IsLoading = true;
+                NavigationManager.NavigateTo("/workgroups/mine");
+                return;
             }
-            else
-            {
-                await LoadCoordinatorsAsync();
-            }
+            await LoadCoordinatorsAsync();
         }
 
         private async Task LoadCurrentUserAsync()
@@ -63,9 +62,12 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             IsLoadingCoordinator = false;
         }
 
+        private bool IsAdministrator => CurrentUser?.UserType is "Admin" or "SuperAdmin";
+
         private async Task CreateAsync()
         {
-            if (CurrentUser?.UserType != "Coordinator" && string.IsNullOrEmpty(WorkGroupDTO.CoordinatorId))
+            if (!IsAdministrator) return;
+            if (string.IsNullOrEmpty(WorkGroupDTO.CoordinatorId))
             {
                 await SweetAlertService.FireAsync("Error", "Debe seleccionar un coordinador para el grupo de trabajo.", SweetAlertIcon.Error);
                 return;
@@ -89,11 +91,16 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
                 ShowConfirmButton = false,
                 Timer = 3000
             });
-            await toas.FireAsync(message: "Registro creado con éxito");
+            await toas.FireAsync(message: "Registro creado con Ã©xito");
         }
 
         private void Return()
         {
+            if (!IsAdministrator)
+            {
+                NavigationManager.NavigateTo("/workgroups/mine");
+                return;
+            }
             workGroupForm!.FormPostedSuccessfully = true;
             NavigationManager.NavigateTo($"/events/workgroups/{EventId}");
         }

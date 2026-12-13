@@ -4,14 +4,20 @@ Un evento puede tener varios grupos operativos y cada grupo conserva un único c
 
 ## Gestión
 
-En **Eventos → Grupos de trabajo → Gestionar miembros**, el administrador (incluido el administrador principal) o el coordinador asignado al grupo puede:
+El coordinador también puede acceder desde **Mis grupos de trabajo → Gestionar integrantes**. Cada grupo que coordina muestra el indicador **Sos coordinador** y un enlace a la pantalla de gestión existente. Si su rol persistido es Coordinator, solo se muestran los grupos que coordina, incluso cuando conserva membresías históricas en otros grupos. Se muestran todas sus coordinaciones, también al filtrar por evento; no se elige arbitrariamente el primer grupo. Los usuarios integrantes conservan su listado personal de membresías. **Mis postulaciones** conserva su funcionamiento sin nuevos accesos.
+
+`GET /api/myworkgroups` conserva los datos públicos del grupo y agrega `canManageMembers` (por defecto `false`), calculado con la identidad y el rol persistidos: indica si la persona es el coordinador asignado. Es una indicación para mostrar el acceso, no una autorización; las rutas de integrantes mantienen sus comprobaciones del servidor.
+
+El coordinador vuelve desde la gestión a **Mis grupos de trabajo** (`/workgroups/mine`), nunca al listado administrativo del evento. **Eventos → Grupos de trabajo**, su creación y edición están reservados a Admin/SuperAdmin. El administrador conserva el retorno a los grupos del evento.
+
+Desde sus accesos respectivos, el administrador (incluido el administrador principal) o el coordinador asignado al grupo puede:
 
 - Consultar los integrantes actuales.
 - Elegir personas con postulación **Aceptada** en el mismo evento.
 - Agregar una o varias personas al grupo, sin duplicar su membresía.
 - Eliminar integrantes del grupo sin eliminar las personas ni sus otras membresías. Para cambiar de grupo, elimine el vínculo y agregue la persona al grupo destino.
 
-El enlace de gestión solo aparece para Admin/SuperAdmin o el coordinador asignado; se oculta si no se puede consultar el usuario actual, sin ocultar la lista de grupos. Ser coordinador de otro grupo no concede permiso. La API vuelve a comprobar la identidad, el grupo y la aceptación al agregar: manipular la selección del navegador no permite saltarse las reglas. Los candidatos con cualquier membresía o coordinación del mismo evento quedan excluidos, incluido el coordinador del propio grupo; estar asignado en otro evento no impide participar. Esta regla se vuelve a evaluar en cada consulta y escritura, de modo que una reasignación de coordinador afecta de inmediato la autorización y la elegibilidad. No hay transferencias, promociones de rol ni bajas automáticas por cambios posteriores.
+El listado administrativo y sus acciones se ocultan para usuarios no administradores o cuando falla la consulta del usuario actual, incluso al renderizar directamente el componente. El acceso personal de gestión solo aparece para el coordinador asignado. Ser coordinador de otro grupo no concede permiso. La API vuelve a comprobar la identidad, el grupo y la aceptación al agregar: manipular la selección del navegador no permite saltarse las reglas. Los candidatos con cualquier membresía o coordinación del mismo evento quedan excluidos, incluido el coordinador del propio grupo; estar asignado en otro evento no impide participar. Esta regla se vuelve a evaluar en cada consulta y escritura, de modo que una reasignación de coordinador afecta de inmediato la autorización y la elegibilidad. No hay transferencias, promociones de rol ni bajas automáticas por cambios posteriores.
 
 Tras un alta o una baja confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite la escritura automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
 
@@ -32,7 +38,7 @@ Cuerpo de alta individual:
 
 No se aceptan evento, coordinador ni grafos de usuarios en esta operación. Los datos de las personas se limitan a identificador y nombre completo; no se devuelven credenciales ni datos bancarios. Los errores no modifican la membresía: `400` para una persona no elegible, `403` para quien no administra el grupo, `404` para grupo inexistente y `409` para membresía duplicada. Sin autenticación, ASP.NET rechaza la solicitud con `401`.
 
-Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
+Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`, exclusivamente para Admin/SuperAdmin persistidos. `DELETE /api/workgroups/{id}` también verifica ese rol persistido antes de llamar a la eliminación genérica: ni ser coordinador del propio grupo ni presentar una claim Admin permite crear o eliminar grupos. Los rechazos devuelven `403` sin modificar grupos, integrantes ni usuarios; sin autenticación devuelven `401`. Los contratos de lectura existentes no cambian. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
 
 ## Selección múltiple y eliminación
 

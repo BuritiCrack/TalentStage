@@ -6,19 +6,21 @@ El objetivo es distribuir personas entre áreas de trabajo: requisa en la entrad
 
 **Una persona tiene una sola asignación por evento**, como coordinador o integrante. La exclusividad incluye roles distintos y el mismo grupo: un integrante no se convierte en coordinador mientras conserve su membresía. Esta decisión sustituye expresamente la anterior autorización de pertenecer a varios grupos del mismo evento.
 
-- Los integrantes deben tener postulación Accepted en el mismo evento; para reasignar coordinación se conserva además el rol Coordinator persistido. No se cambia la política de roles de creación.
+- Los integrantes deben tener postulación Accepted en el mismo evento; para reasignar coordinación se conserva además el rol Coordinator persistido. La creación de grupos queda reservada a Admin/SuperAdmin persistidos.
 - Los selectores excluyen cualquier membresía o coordinación del evento; las rutas de escritura revalidan, aunque el cliente envíe una selección antigua o manipulada.
-- Admin/SuperAdmin persistidos administran nombre y coordinador. El coordinador asignado gestiona integrantes, no la administración del grupo. La reasignación actualiza inmediatamente ese permiso; no cambia roles globales.
+- Admin/SuperAdmin persistidos crean y eliminan grupos y administran nombre y coordinador. El coordinador asignado gestiona integrantes, no la administración del grupo. La reasignación actualiza inmediatamente ese permiso; no cambia roles globales.
 - Un lote se valida completo antes de preparar inserciones y usa un solo SaveChanges: si una persona ya está asignada, no se agrega ninguna, aunque otra sea elegible.
 - Las asignaciones de otros eventos no bloquean la participación. El evento del grupo no se cambia al editar.
-- No se borran asignaciones históricas incompatibles. Mantener al coordinador actual al editar sigue permitido. La consulta personal conserva los vínculos históricos.
+- No se borran asignaciones históricas incompatibles. Mantener al coordinador actual al editar sigue permitido. La consulta personal conserva las membresías de usuarios integrantes; para Coordinator persistido devuelve solo sus grupos coordinados, no membresías históricas ajenas. No limita el resultado al primer grupo.
 - Eliminar un integrante elimina solo el vínculo, nunca la persona. Una transferencia requiere retirar primero la asignación anterior; no hay limpieza, promoción ni traslado automáticos.
 
 ## Recorrido de comprobación
 
 | Área | Selección y defensa en servidor |
 |---|---|
-| Creación | `GET /api/workgroups/Coordinators/{eventId}` excluye ocupados; `POST /api/workgroups/full` rechaza coordinador con asignación del evento. |
+| Creación | Solo Admin/SuperAdmin persistidos pueden usar `POST /api/workgroups/full`; `GET /api/workgroups/Coordinators/{eventId}` excluye ocupados y el POST revalida la asignación del evento. |
+| Eliminación | `DELETE /api/workgroups/{id}` verifica Admin/SuperAdmin persistido antes de reutilizar la eliminación genérica. El coordinador, incluso del propio grupo, recibe `403`. |
+| Navegación | Index/Create son rutas Admin/SuperAdmin; el coordinador gestiona integrantes desde `/workgroups/mine` y vuelve allí. No accede al listado administrativo mediante el enlace de retorno. |
 | Administración | `GET/PUT /api/workgroups/{id}/administration` mantiene al coordinador actual y bloquea nuevas asignaciones ocupadas sin cambiar nombre ni membresías al rechazar. |
 | Integrantes | `GET/POST /api/workgroups/{id}/members` y `POST .../batch` excluyen membresías y coordinaciones del evento. El duplicado individual conserva su `409` y mensaje anterior. |
 

@@ -91,6 +91,96 @@ public class WorkGroupAdministrationUiTests
         }, "Admin");
     }
 
+    [DataTestMethod]
+    [DataRow("Coordinator")]
+    [DataRow("User")]
+    public async Task DirectAdministrativeIndexRenderingDoesNotExposeOtherGroupsOrControls(string role)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = url => url switch
+            {
+                "api/accounts/currentuser" => new CurrentUserDTO { UserId = "owner", UserType = role },
+                "api/workgroups?page=1&Id=3" => new List<WorkGroup> { new() { Id = 7, Name = "Equipo ajeno" } },
+                "api/workgroups/totalPages?eventId=3" => 1,
+                "/api/events/3" => new Event { Id = 3, Name = "Evento" },
+                _ => throw new NotSupportedException(url)
+            }
+        };
+        await AdministrationUiHarness.WithAsync<WorkGroupsIndex>(repository, new() { ["EventId"] = 3 }, (html, _) =>
+        {
+            Assert.IsFalse(html().Contains("Equipo ajeno"));
+            Assert.IsFalse(html().Contains("Eliminar"));
+            Assert.IsFalse(html().Contains("/workgroups/create/"));
+            Assert.IsFalse(html().Contains("/workgroups/edit/"));
+            CollectionAssert.AreEqual(new[] { "api/accounts/currentuser" }, repository.Requests.ToArray());
+            return Task.CompletedTask;
+        }, "Admin");
+    }
+
+    [DataTestMethod]
+    [DataRow("Coordinator")]
+    [DataRow("User")]
+    public async Task DirectCreateRenderingCannotSubmitAsNonAdministrator(string role)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = url => url switch
+            {
+                "api/accounts/currentuser" => new CurrentUserDTO { UserId = "owner", UserType = role },
+                "api/workgroups/Coordinators/3" => new List<User>(),
+                _ => throw new NotSupportedException(url)
+            }
+        };
+        await AdministrationUiHarness.WithAsync<WorkGroupCreate>(repository, new() { ["EventId"] = 3 }, async (_, components) =>
+        {
+            var form = components.Latest<EditForm>();
+            var editContext = form.EditContext ?? new EditContext(form.Model!);
+            ((WorkGroupDTO)editContext.Model).CoordinatorId = "next";
+            await form.OnValidSubmit.InvokeAsync(editContext);
+            Assert.AreEqual(0, repository.Writes.Count);
+            CollectionAssert.AreEqual(new[] { "api/accounts/currentuser" }, repository.Requests.ToArray());
+        }, "Admin");
+    }
+
+    [DataTestMethod]
+    [DataRow("Admin")]
+    [DataRow("SuperAdmin")]
+    public async Task AdministratorsRetainCoordinatorSelectionOnCreate(string role)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = url => url switch
+            {
+                "api/accounts/currentuser" => new CurrentUserDTO { UserId = "admin", UserType = role },
+                "api/workgroups/Coordinators/3" => new List<User>
+                { new() { Id = "next", FirstName = "Ana", LastName = "Coordinadora" } },
+                _ => throw new NotSupportedException(url)
+            }
+        };
+        await AdministrationUiHarness.WithAsync<WorkGroupCreate>(repository, new() { ["EventId"] = 3 }, (html, components) =>
+        {
+            StringAssert.Contains(html(), "value=\"next\"");
+            StringAssert.Contains(html(), "Ana Coordinadora");
+            StringAssert.Contains(html(), "Crear Grupo de Trabajo");
+            Assert.IsFalse(html().Contains("disabled"));
+            Assert.IsTrue(components.Has<EditForm>());
+            CollectionAssert.AreEqual(new[] { "api/accounts/currentuser", "api/workgroups/Coordinators/3" }, repository.Requests.ToArray());
+            return Task.CompletedTask;
+        }, role);
+    }
+
+    [TestMethod]
+    public void AdministrativeRoutesExcludeCoordinatorRole()
+    {
+        foreach (var type in new[] { typeof(WorkGroupsIndex), typeof(WorkGroupCreate) })
+        {
+            var attribute = (Microsoft.AspNetCore.Authorization.AuthorizeAttribute)Attribute.GetCustomAttribute(
+                type, typeof(Microsoft.AspNetCore.Authorization.AuthorizeAttribute))!;
+            Assert.AreEqual("Admin,SuperAdmin", attribute.Roles);
+        }
+    }
+
     private static AdministrationUiRepository Repository(string persistedRole, HttpStatusCode writeStatus = HttpStatusCode.OK, string message = "")
         => new()
         {

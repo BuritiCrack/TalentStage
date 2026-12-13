@@ -34,6 +34,24 @@ public class WorkGroupManageTests
         Assert.AreEqual("api/workgroups/7/members", repository.RequestedUrl);
     }
 
+    [DataTestMethod]
+    [DataRow("Coordinator", "/workgroups/mine", false)]
+    [DataRow("Admin", "/events/workgroups/3", true)]
+    [DataRow("SuperAdmin", "/events/workgroups/3", true)]
+    public async Task ManageBackLinkRespectsRole(string role, string destination, bool eventLink)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = _ => new WorkGroupMembersDTO { Id = 7, EventId = 3, Name = "Equipo" }
+        };
+        await AdministrationUiHarness.WithAsync<WorkGroupManage>(repository, new() { ["GroupId"] = 7 }, (html, _) =>
+        {
+            StringAssert.Contains(html(), $"href=\"{destination}\"");
+            Assert.AreEqual(eventLink, html().Contains("/events/workgroups/"));
+            return Task.CompletedTask;
+        }, role);
+    }
+
     [TestMethod]
     public async Task EmptyEligibleListDoesNotOfferAnAddForm()
     {
@@ -53,8 +71,8 @@ public class WorkGroupManageTests
     }
 
     [DataTestMethod]
-    [DataRow("Coordinator", "owner", true, false)]
-    [DataRow("Coordinator", "other", false, true)]
+    [DataRow("Coordinator", "owner", false, false)]
+    [DataRow("Coordinator", "other", false, false)]
     [DataRow("Admin", "admin", true, true)]
     [DataRow("SuperAdmin", "admin", true, true)]
     [DataRow("User", "owner", false, false)]
@@ -71,19 +89,21 @@ public class WorkGroupManageTests
     [DataTestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task FailedCurrentUserLookupHidesManagementWithoutHidingListing(bool networkFailure)
+    public async Task FailedCurrentUserLookupHidesAdministrativeListing(bool networkFailure)
     {
         var repository = new IndexRepository(null, networkFailure);
         var html = await RenderIndexAsync(repository);
         Assert.IsFalse(html.Contains("/workgroups/manage/"));
-        StringAssert.Contains(html, "Equipo propio");
-        StringAssert.Contains(html, "Equipo ajeno");
+        Assert.IsFalse(html.Contains("Equipo propio"));
+        Assert.IsFalse(html.Contains("Equipo ajeno"));
+        Assert.IsFalse(html.Contains("Eliminar"));
+        Assert.IsFalse(html.Contains("/workgroups/create/"));
     }
 
     [TestMethod]
     public async Task IndexPreservesFilteredListingAndExistingNavigationAndActions()
     {
-        var repository = new IndexRepository(new CurrentUserDTO { UserId = "owner", UserType = "Coordinator" });
+        var repository = new IndexRepository(new CurrentUserDTO { UserId = "admin", UserType = "Admin" });
         var html = await RenderIndexAsync(repository, "Equipo");
         CollectionAssert.Contains(repository.Requests, "api/workgroups?page=1&Id=3&filter=Equipo");
         CollectionAssert.Contains(repository.Requests, "api/workgroups/totalPages?eventId=3&filter=Equipo");
@@ -406,8 +426,12 @@ public class WorkGroupManageTests
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var result = await renderer.RenderComponentAsync<WorkGroupManage>(
-                ParameterView.FromDictionary(new Dictionary<string, object?> { ["GroupId"] = 7 }));
+            var result = await renderer.RenderComponentAsync<AdministrationAuthenticatedHost>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["ComponentType"] = typeof(WorkGroupManage), ["Role"] = "Admin",
+                    ["Parameters"] = new Dictionary<string, object?> { ["GroupId"] = 7 }
+                }));
             return result.ToHtmlString();
         });
     }

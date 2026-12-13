@@ -1,5 +1,12 @@
 ﻿@page "/events/workgroups/{EventId:int}"
 
+@if (!IsAdministrator)
+{
+    <div class="alert alert-danger" role="alert">Acceso prohibido</div>
+    <a href="/workgroups/mine" class="btn btn-secondary">Volver a mis grupos de trabajo</a>
+}
+else
+{
 <div class="page-header">
     <div class="header-content">
         <i class="bi bi-people-fill header-icon"></i>
@@ -104,4 +111,5 @@ else
             </div>
         </Body>
     </GenericList>
+}
 }

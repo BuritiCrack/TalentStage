@@ -38,6 +38,7 @@ public class MyWorkGroupsTests
         Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
         var groups = (await response.Content.ReadFromJsonAsync<List<MyWorkGroupDTO>>())!;
         CollectionAssert.AreEquivalent(new[] { 1, 2, 3 }, groups.Select(g => g.Id).ToArray());
+        Assert.IsTrue(groups.All(g => !g.CanManageMembers));
         var first = groups.Single(g => g.Id == 1);
         Assert.AreEqual("Primero", first.Name);
         Assert.AreEqual(1, first.EventId);
@@ -45,13 +46,20 @@ public class MyWorkGroupsTests
         Assert.AreEqual("owner Persona", first.CoordinatorName);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         foreach (var group in json.RootElement.EnumerateArray())
-            CollectionAssert.AreEquivalent(new[] { "id", "name", "eventId", "eventName", "coordinatorName" },
+            CollectionAssert.AreEquivalent(new[] { "id", "name", "eventId", "eventName", "coordinatorName", "canManageMembers" },
                 group.EnumerateObject().Select(p => p.Name).ToArray());
         var filtered = await fixture.Client.GetFromJsonAsync<List<MyWorkGroupDTO>>("/api/myworkgroups?eventId=1");
         CollectionAssert.AreEquivalent(new[] { 1, 2 }, filtered!.Select(g => g.Id).ToArray());
         fixture.SignIn("owner");
         var coordinated = await fixture.Client.GetFromJsonAsync<List<MyWorkGroupDTO>>("/api/myworkgroups");
-        CollectionAssert.AreEquivalent(new[] { 1, 2 }, coordinated!.Select(g => g.Id).ToArray());
+        Assert.IsNotNull(coordinated);
+        CollectionAssert.AreEquivalent(new[] { 1, 2 }, coordinated.Select(g => g.Id).ToArray());
+        Assert.IsTrue(coordinated.All(g => g.CanManageMembers));
+        var otherEvent = await fixture.Client.GetFromJsonAsync<List<MyWorkGroupDTO>>("/api/myworkgroups?eventId=2");
+        Assert.AreEqual(0, otherEvent!.Count);
+        fixture.SignIn("busy");
+        var laterGroup = await fixture.Client.GetFromJsonAsync<List<MyWorkGroupDTO>>("/api/myworkgroups?eventId=1");
+        CollectionAssert.AreEqual(new[] { 4 }, laterGroup!.Select(g => g.Id).ToArray());
     }
 
     [TestMethod]
@@ -142,6 +150,8 @@ internal sealed class AdministrationFixture : IAsyncDisposable
             new WorkGroup { Id = 4, Name = "Ocupado", EventId = 1, CoordinatorId = "busy" });
         foreach (var id in new[] { 1, 2, 3 })
             context.WorkGroupMembers.Add(new WorkGroupMember { WorkGroupId = id, UserId = "member" });
+        // Historical membership must not expose another coordinator's group to a persisted Coordinator.
+        context.WorkGroupMembers.Add(new WorkGroupMember { WorkGroupId = 3, UserId = "owner" });
         foreach (var (id, status) in new[] { ("owner", ApplicationStatus.Accepted), ("next", ApplicationStatus.Accepted),
             ("busy", ApplicationStatus.Accepted), ("cross", ApplicationStatus.Accepted), ("member", ApplicationStatus.Accepted),
             ("pending", ApplicationStatus.Pending), ("rejected", ApplicationStatus.Rejected), ("cancelled", ApplicationStatus.CancelledByUser) })
