@@ -160,20 +160,20 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
                 {
                     var message = await responseHttp.GetErrorMessageAsync();
                     await SweetAlertService.FireAsync("Error", message, SweetAlertIcon.Error);
-                    return;
                 }
-
-                await LoadAsync(CurrentPage);
-                var toast = SweetAlertService.Mixin(new SweetAlertOptions
-                {
-                    Icon = SweetAlertIcon.Success,
-                    Toast = true,
-                    Position = SweetAlertPosition.TopEnd,
-                    ShowConfirmButton = false,
-                    Timer = 3000
-                });
-                await toast.FireAsync(message: "Registro borrado con éxito");
+                return;
             }
+
+            await LoadAsync(CurrentPage);
+            var toast = SweetAlertService.Mixin(new SweetAlertOptions
+            {
+                Icon = SweetAlertIcon.Success,
+                Toast = true,
+                Position = SweetAlertPosition.TopEnd,
+                ShowConfirmButton = false,
+                Timer = 3000
+            });
+            await toast.FireAsync(message: "Grupo de trabajo eliminado.");
         }
 
         private async Task LoadEventInfoAsycn()
