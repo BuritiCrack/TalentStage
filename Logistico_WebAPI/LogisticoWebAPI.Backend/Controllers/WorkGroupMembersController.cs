@@ -13,10 +13,11 @@ namespace LogisticoWebAPI.Backend.Controllers;
 [ApiController]
 [Route("api/workgroups/{groupId:int}/members")]
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-public class WorkGroupMembersController(DataContext context) : ControllerBase
+public class WorkGroupMembersController(DataContext context, TimeProvider? timeProvider = null) : ControllerBase
 {
     private const string Ineligible = "Solo se pueden agregar personas aceptadas en este evento.";
     private const string Duplicate = "La persona ya pertenece a este grupo.";
+    private const string Ended = "El evento ya terminó. No se pueden modificar los integrantes del grupo.";
 
     [HttpGet]
     public async Task<IActionResult> GetAsync(int groupId)
@@ -32,11 +33,13 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
                 Id = g.Id, EventId = g.EventId, Name = g.Name, CoordinatorId = g.CoordinatorId,
                 CoordinatorName = g.Coordinator!.FirstName + " " + g.Coordinator.LastName
             }).SingleAsync();
+        result.EventEndDate = await EventEndAsync(group);
+        result.IsReadOnly = HasEnded(result.EventEndDate);
         result.Members = await context.WorkGroupMembers.Where(m => m.WorkGroupId == groupId)
             .OrderBy(m => m.User!.FirstName).ThenBy(m => m.User!.LastName).ThenBy(m => m.UserId)
             .Select(m => new WorkGroupPersonDTO { UserId = m.UserId, FullName = m.User!.FirstName + " " + m.User.LastName })
             .ToListAsync();
-        result.EligibleMembers = await AcceptedApplications(group)
+        result.EligibleMembers = result.IsReadOnly ? [] : await AcceptedApplications(group)
             .OrderBy(a => a.User!.FirstName).ThenBy(a => a.User!.LastName).ThenBy(a => a.UserId)
             .Select(a => new WorkGroupPersonDTO { UserId = a.UserId, FullName = a.User!.FirstName + " " + a.User.LastName })
             .ToListAsync();
@@ -49,6 +52,7 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
         var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
         if (group is null) return NotFound("Grupo de trabajo no encontrado.");
         if (!await CanManageAsync(group)) return Forbid();
+        if (await EndRestrictionAsync(group) is { } restriction) return restriction;
         if (string.IsNullOrWhiteSpace(member.UserId)) return BadRequest(Ineligible);
         // Preserve the existing duplicate response, including historical cross-role rows.
         if (await context.WorkGroupMembers.AnyAsync(m => m.WorkGroupId == groupId && m.UserId == member.UserId))
@@ -70,6 +74,7 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
         var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
         if (group is null) return NotFound("Grupo de trabajo no encontrado.");
         if (!await CanManageAsync(group)) return Forbid();
+        if (await EndRestrictionAsync(group) is { } restriction) return restriction;
         if (members.UserIds is null || members.UserIds.Length == 0)
             return BadRequest("Debe seleccionar al menos una persona.");
         if (members.UserIds.Any(string.IsNullOrWhiteSpace)) return Conflict(conflict);
@@ -91,11 +96,28 @@ public class WorkGroupMembersController(DataContext context) : ControllerBase
         var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
         if (group is null) return NotFound("Grupo de trabajo no encontrado.");
         if (!await CanManageAsync(group)) return Forbid();
+        if (await EndRestrictionAsync(group) is { } restriction) return restriction;
         var membership = await context.WorkGroupMembers.SingleOrDefaultAsync(m => m.WorkGroupId == groupId && m.UserId == userId);
         if (membership is null) return NotFound("Integrante no encontrado en este grupo.");
         context.WorkGroupMembers.Remove(membership);
         await context.SaveChangesAsync();
         return NoContent();
+    }
+
+    private Task<DateTime?> EventEndAsync(WorkGroup group)
+        => context.Events.AsNoTracking().Where(e => e.Id == group.EventId)
+            .Select(e => (DateTime?)e.EndDate).SingleOrDefaultAsync();
+
+    private bool HasEnded(DateTime? end)
+        // Stored EndDate is Colombian wall time, regardless of incidental DateTimeKind.
+        => end is null || (timeProvider ?? TimeProvider.System).GetUtcNow()
+            .ToOffset(TimeSpan.FromHours(-5)).DateTime >= DateTime.SpecifyKind(end.Value, DateTimeKind.Unspecified);
+
+    private async Task<IActionResult?> EndRestrictionAsync(WorkGroup group)
+    {
+        var end = await EventEndAsync(group);
+        if (end is null) return Conflict("No se encontró el evento. No se pueden modificar los integrantes del grupo.");
+        return HasEnded(end) ? Conflict(Ended) : null;
     }
 
     private IQueryable<EventUser> AcceptedApplications(WorkGroup group)

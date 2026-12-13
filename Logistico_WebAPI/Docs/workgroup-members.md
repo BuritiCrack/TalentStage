@@ -21,6 +21,16 @@ El listado administrativo y sus acciones se ocultan para usuarios no administrad
 
 Tras un alta o una baja confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite la escritura automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
 
+## Evento terminado: solo lectura
+
+Al alcanzar la fecha **y hora** `Event.EndDate` (`ahora >= fin`), nadie puede agregar ni eliminar integrantes: tampoco Admin, SuperAdmin ni el coordinador asignado. El servidor usa su reloj UTC convertido a **hora de Colombia (UTC−5, sin horario de verano)**. El valor almacenado de `EndDate` se interpreta como fecha/hora local colombiana, independientemente de su `DateTimeKind`; no se interpreta como UTC ni como la zona del servidor.
+
+Las tres escrituras (alta individual, lote y baja) vuelven a consultar el fin del evento después de autorizar al actor y antes de preparar cambios. Responden `409` con `El evento ya terminó. No se pueden modificar los integrantes del grupo.` y no modifican grupos, integrantes ni usuarios. Si falta el evento, también se bloquean (`409`, `No se encontró el evento. No se pueden modificar los integrantes del grupo.`). Los permisos de actores ajenos siguen devolviendo `403`.
+
+El GET conserva el grupo y los integrantes históricos, agrega `isReadOnly` (por defecto `false`) y `eventEndDate` (fecha/hora colombiana; nullable por compatibilidad) y devuelve candidatos vacíos cuando está bloqueado. La pantalla conserva integrantes y enlaces de retorno, muestra el mensaje de solo lectura y oculta formularios de alta y baja. Recomprueba la fecha al renderizar y en los callbacks, sin temporizadores: si vence mientras está abierta, el siguiente intento no envía una escritura cuando el reloj local ya alcanzó el corte. Si el servidor rechaza porque terminó después de la carga (o cambió la fecha), refresca la lectura y muestra el error sin éxito ni reintento automático. El reloj del navegador y el GET son indicaciones de interfaz, nunca autoridad de seguridad.
+
+No se cambian creación/edición de eventos o grupos, horarios, roles ni asignaciones históricas.
+
 ## API
 
 | Método y ruta | Resultado |
@@ -59,10 +69,12 @@ Desde la raíz del repositorio:
 ```bash
 # Desactivar la generación inicial del certificado SDK en el entorno local:
 export DOTNET_GENERATE_ASPNET_CERTIFICATE=false
-dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --filter 'FullyQualifiedName~WorkGroupMembersTests|FullyQualifiedName~WorkGroupManageTests' --logger 'console;verbosity=minimal'
+dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --filter 'FullyQualifiedName~WorkGroup' --verbosity minimal
 dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --logger 'console;verbosity=minimal'
 dotnet build Logistico_WebAPI/Logistico_WebAPI.sln --no-restore -c Release -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:AnalysisLevel=8.0 -p:CodeAnalysisTreatWarningsAsErrors=true
 ```
+
+`WorkGroupEventEndTests` usa un `TimeProvider` controlado en el servidor HTTP aislado: comprueba el instante anterior, exacto y posterior al corte colombiano, las tres rutas y roles autorizados, lectura histórica, rechazo tras un GET previo al fin y conservación de grupos/integrantes/usuarios por interfaces públicas. Los eventos de fixtures de reglas activas usan fin en 2099 para evitar que el valor predeterminado 0001 los convierta en eventos terminados. Los tests renderizados cubren solo lectura, callbacks antiguos y refresco tras rechazo temporal.
 
 Las pruebas de membresía usan EF Core InMemory, exclusivamente en el proyecto de tests, con una base nueva por caso. Comprueban autorización, aceptación por evento, duplicados, exclusividad entre grupos y roles, participación en otros eventos, conservación de registros históricos y preservación observable tras rechazos mediante las acciones públicas del controlador. Incluyen un servidor HTTP de prueba aislado con autenticación JWT real para comprobar el middleware y las rutas protegidas; no arrancan el `Program` de producción ni `SeedDb`.
 

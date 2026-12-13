@@ -383,8 +383,8 @@ public partial class WorkGroupMembersTests
                     Experience = "test", Address = "test", Skills = "test", AccountNumber = "test", Eps = "test", PensionFund = "test"
                 });
             }
-            context.Events.AddRange(new Event { Id = 1, Name = "Event one", Description = "test", Place = "test", MealType = "test" },
-                new Event { Id = 2, Name = "Event two", Description = "test", Place = "test", MealType = "test" });
+            context.Events.AddRange(new Event { Id = 1, EndDate = new DateTime(2099, 1, 1), Name = "Event one", Description = "test", Place = "test", MealType = "test" },
+                new Event { Id = 2, EndDate = new DateTime(2099, 1, 1), Name = "Event two", Description = "test", Place = "test", MealType = "test" });
             context.WorkGroups.AddRange(new WorkGroup { Id = 1, Name = "First", EventId = 1, CoordinatorId = "owner" },
                 new WorkGroup { Id = 2, Name = "Second", EventId = 1, CoordinatorId = "owner" });
             foreach (var (userId, status) in new[] { ("accepted", ApplicationStatus.Accepted), ("pending", ApplicationStatus.Pending),

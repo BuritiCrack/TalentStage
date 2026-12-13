@@ -40,17 +40,24 @@ else
                         {
                             <li class="list-group-item d-flex justify-content-between align-items-center" @key="person.UserId">
                                 <span>@person.FullName</span>
-                                <EditForm Model="person" OnValidSubmit="@(() => RemoveAsync(person.UserId))">
-                                    <button type="submit" class="btn btn-outline-danger btn-sm" disabled="@IsSaving"
-                                            aria-label="@($"Eliminar integrante {person.FullName}")">Eliminar integrante</button>
-                                </EditForm>
+                                @if (!IsReadOnly)
+                                {
+                                    <EditForm Model="person" OnValidSubmit="@(() => RemoveAsync(person.UserId))">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" disabled="@IsSaving"
+                                                aria-label="@($"Eliminar integrante {person.FullName}")">Eliminar integrante</button>
+                                    </EditForm>
+                                }
                             </li>
                         }
                     </ul>
                 }
             </div>
         </div>
-        @if (Group.EligibleMembers.Count == 0)
+        @if (IsReadOnly)
+        {
+            <div class="alert alert-info" role="note">@Ended</div>
+        }
+        else if (Group.EligibleMembers.Count == 0)
         {
             <div class="alert alert-info">No hay personas aceptadas disponibles para agregar en este evento.</div>
         }

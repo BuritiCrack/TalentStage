@@ -334,6 +334,84 @@ public class WorkGroupManageTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow("Admin")]
+    [DataRow("SuperAdmin")]
+    [DataRow("Coordinator")]
+    public async Task EndedGroupRetainsHistoryAndBackLinkWithoutMutationForms(string role)
+    {
+        var group = System.Text.Json.JsonSerializer.Deserialize<WorkGroupMembersDTO>("""
+            {"Id":7,"EventId":3,"Name":"Equipo","IsReadOnly":true,
+             "Members":[{"UserId":"member","FullName":"Miembro histórico"}],
+             "EligibleMembers":[{"UserId":"next","FullName":"Candidato"}]}
+            """);
+        var repository = new AdministrationUiRepository { Read = _ => group };
+        await AdministrationUiHarness.WithAsync<WorkGroupManage>(repository, new() { ["GroupId"] = 7 }, (html, _) =>
+        {
+            StringAssert.Contains(html(), "Miembro histórico");
+            StringAssert.Contains(html(), "El evento ya terminó. No se pueden modificar los integrantes del grupo.");
+            StringAssert.Contains(html(), role == "Coordinator" ? "/workgroups/mine" : "/events/workgroups/3");
+            Assert.IsFalse(html().Contains("<form"));
+            Assert.IsFalse(html().Contains("<select"));
+            Assert.IsFalse(html().Contains("Eliminar integrante"));
+            return Task.CompletedTask;
+        }, role);
+    }
+
+    [TestMethod]
+    public async Task StaleRenderedCallbacksDoNotWriteAfterLocalEnd()
+    {
+        var repository = new MemberRepository { Added = true,
+            Post = () => Task.FromResult(new HttpResponseWrapper<object>(null, false, new HttpResponseMessage(HttpStatusCode.OK))) };
+        await WithManageAsync(repository, async (_, html, components) =>
+        {
+            var add = components.All<EditForm>().Single(f => f.Model is AddWorkGroupMembersDTO);
+            var remove = components.All<EditForm>().Single(f => f.Model is WorkGroupPersonDTO p && p.UserId == "accepted");
+            // Advance the DTO's cutoff after rendering, without sleeps or invoking private methods.
+            repository.LastGroup!.EventEndDate = new DateTime(2000, 1, 1);
+            await add.OnValidSubmit.InvokeAsync(new EditContext(add.Model!));
+            await remove.OnValidSubmit.InvokeAsync(new EditContext(remove.Model!));
+            Assert.AreEqual(0, repository.Posts);
+            Assert.AreEqual(0, repository.Deletes);
+            StringAssert.Contains(html(), "El evento ya terminó.");
+            StringAssert.Contains(html(), "Miembro agregado");
+            Assert.IsFalse(html().Contains("<form"));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ServerEndRejectionRefreshesReadOnlyHistoryWithoutSuccess(bool remove)
+    {
+        var repository = new MemberRepository { Added = true, DeleteStatus = HttpStatusCode.Conflict,
+            DeleteMessage = "El evento ya terminó. No se pueden modificar los integrantes del grupo." };
+        repository.Post = () =>
+        {
+            repository.Ended = true;
+            return Task.FromResult(new HttpResponseWrapper<object>(null, true,
+                new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(
+                    "El evento ya terminó. No se pueden modificar los integrantes del grupo.") }));
+        };
+        await WithManageAsync(repository, async (_, html, components) =>
+        {
+            if (remove)
+            {
+                repository.Ended = true;
+                var form = components.All<EditForm>().Single(f => f.Model is WorkGroupPersonDTO p && p.UserId == "accepted");
+                await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            }
+            else await SubmitAsync(components);
+            Assert.AreEqual(remove ? 0 : 1, repository.Posts);
+            Assert.AreEqual(remove ? 1 : 0, repository.Deletes);
+            Assert.AreEqual(2, repository.Gets);
+            StringAssert.Contains(html(), "El evento ya terminó.");
+            StringAssert.Contains(html(), "Miembro agregado");
+            Assert.IsFalse(html().Contains("<form"));
+            Assert.IsFalse(html().Contains("role=\"status\""));
+        });
+    }
+
     private static async Task SubmitAsync(CapturingActivator components)
     {
         await components.Latest<InputSelect<string[]>>().ValueChanged.InvokeAsync(["accepted"]);
@@ -381,7 +459,10 @@ public class WorkGroupManageTests
         public int Deletes { get; private set; }
         public string? DeleteUrl { get; private set; }
         public HttpStatusCode DeleteStatus { get; init; } = HttpStatusCode.NoContent;
-        public Func<Task<HttpResponseWrapper<object>>> Post { get; init; } = null!;
+        public string DeleteMessage { get; init; } = "No se pudo eliminar.";
+        public Func<Task<HttpResponseWrapper<object>>> Post { get; set; } = null!;
+        public WorkGroupMembersDTO? LastGroup { get; private set; }
+        public bool Ended { get; set; }
         public Task<HttpResponseWrapper<T>> GetAsync<T>(string url)
         {
             Gets++;
@@ -395,6 +476,8 @@ public class WorkGroupManageTests
                     : [new() { UserId = "accepted", FullName = "Persona aceptada" },
                         new() { UserId = "second", FullName = "Segunda persona" }]
             };
+            LastGroup = group;
+            group.IsReadOnly = Ended;
             return Task.FromResult(new HttpResponseWrapper<T>((T)(object)group, false, new HttpResponseMessage(HttpStatusCode.OK)));
         }
         public Task<HttpResponseWrapper<object>> PostAsync<T>(string url, T model)
@@ -415,7 +498,7 @@ public class WorkGroupManageTests
             DeleteUrl = url;
             if (DeleteStatus == HttpStatusCode.NoContent) Added = false;
             return Task.FromResult(new HttpResponseWrapper<object>(null, DeleteStatus != HttpStatusCode.NoContent,
-                new HttpResponseMessage(DeleteStatus) { Content = new StringContent("No se pudo eliminar.") }));
+                new HttpResponseMessage(DeleteStatus) { Content = new StringContent(DeleteMessage) }));
         }
     }
 

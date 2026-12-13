@@ -19,6 +19,32 @@ public partial class WorkGroupManage
     private bool IsSaving;
     private string? Error;
     private string? Success;
+    private const string Ended = "El evento ya terminó. No se pueden modificar los integrantes del grupo.";
+    private bool IsReadOnly => Group?.IsReadOnly == true || Group?.EventEndDate is { } end &&
+        DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime >= DateTime.SpecifyKind(end, DateTimeKind.Unspecified);
+
+    private bool CanWrite()
+    {
+        if (IsSaving || Group is null) return false;
+        if (!IsReadOnly) return true;
+        Error = Ended;
+        Success = null;
+        return false;
+    }
+
+    private async Task HandleWriteErrorAsync(HttpResponseWrapper<object> response)
+    {
+        var message = await response.GetErrorMessageAsync();
+        if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Conflict && message == Ended)
+        {
+            await LoadAsync();
+            // Keep the restriction even if a subsequent read is stale; never retry the write.
+            if (Group is not null) Group.IsReadOnly = true;
+            NewMember = new();
+        }
+        if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Forbidden) Group = null;
+        Error = message;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -53,7 +79,7 @@ public partial class WorkGroupManage
 
     private async Task RemoveAsync(string userId)
     {
-        if (IsSaving) return;
+        if (!CanWrite()) return;
         IsSaving = true;
         Error = null;
         Success = null;
@@ -62,8 +88,7 @@ public partial class WorkGroupManage
             var response = await Repository.DeleteAsync<object>($"api/workgroups/{GroupId}/members/{Uri.EscapeDataString(userId)}");
             if (response.Error)
             {
-                Error = await response.GetErrorMessageAsync();
-                if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Forbidden) Group = null;
+                await HandleWriteErrorAsync(response);
                 return;
             }
             NewMember = new();
@@ -83,7 +108,7 @@ public partial class WorkGroupManage
 
     private async Task AddAsync()
     {
-        if (IsSaving) return;
+        if (!CanWrite()) return;
         IsSaving = true;
         Error = null;
         Success = null;
@@ -93,8 +118,7 @@ public partial class WorkGroupManage
             var response = await Repository.PostAsync($"api/workgroups/{GroupId}/members/batch", NewMember);
             if (response.Error)
             {
-                Error = await response.GetErrorMessageAsync();
-                if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Forbidden) Group = null;
+                await HandleWriteErrorAsync(response);
                 return;
             }
             NewMember = new();

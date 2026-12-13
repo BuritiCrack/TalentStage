@@ -12,7 +12,8 @@ El objetivo es distribuir personas entre áreas de trabajo: requisa en la entrad
 - Un lote se valida completo antes de preparar inserciones y usa un solo SaveChanges: si una persona ya está asignada, no se agrega ninguna, aunque otra sea elegible.
 - Las asignaciones de otros eventos no bloquean la participación. El evento del grupo no se cambia al editar.
 - No se borran asignaciones históricas incompatibles. Mantener al coordinador actual al editar sigue permitido. La consulta personal conserva las membresías de usuarios integrantes; para Coordinator persistido devuelve solo sus grupos coordinados, no membresías históricas ajenas. No limita el resultado al primer grupo.
-- Eliminar un integrante elimina solo el vínculo, nunca la persona. Una transferencia requiere retirar primero la asignación anterior; no hay limpieza, promoción ni traslado automáticos.
+- Al llegar a `Event.EndDate`, interpretado como fecha/hora colombiana (UTC−5) sin depender de `DateTimeKind`, las altas individuales, lotes y bajas de integrantes quedan bloqueadas para todos, incluidos Admin/SuperAdmin y coordinador asignado. El servidor revalida con su reloj en cada escritura (`ahora >= fin`), devuelve `409` con `El evento ya terminó. No se pueden modificar los integrantes del grupo.` y no prepara cambios. Un evento ausente también bloquea escrituras. La lectura histórica sigue disponible; el GET agrega `isReadOnly` y `eventEndDate`. La interfaz conserva miembros y retorno, pero no formularios; comprueba el corte en callbacks sin temporizadores y refresca ante rechazo del servidor. No se modifican la creación/edición de eventos o grupos.
+- Eliminar un integrante durante un evento activo elimina solo el vínculo, nunca la persona. Una transferencia requiere retirar primero la asignación anterior; no hay limpieza, promoción ni traslado automáticos.
 
 ## Recorrido de comprobación
 

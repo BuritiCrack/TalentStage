@@ -122,7 +122,7 @@ internal sealed class AdministrationFixture : IAsyncDisposable
         return JsonSerializer.Serialize(users.Value);
     }
 
-    public static async Task<AdministrationFixture> CreateAsync()
+    public static async Task<AdministrationFixture> CreateAsync(TimeProvider? clock = null, DateTime? endDate = null, bool missingEvent = false)
     {
         var context = new DataContext(new DbContextOptionsBuilder<DataContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
@@ -141,10 +141,10 @@ internal sealed class AdministrationFixture : IAsyncDisposable
                 Experience = "test", Address = "private address", Skills = "test", AccountNumber = "private bank",
                 Eps = "private", PensionFund = "private", PasswordHash = "private hash", SecurityStamp = "private stamp"
             });
-        context.Events.AddRange(new Event { Id = 1, Name = "Evento uno", Description = "test", Place = "test", MealType = "test" },
-            new Event { Id = 2, Name = "Evento dos", Description = "test", Place = "test", MealType = "test" });
+        context.Events.AddRange(new Event { Id = 1, EndDate = endDate ?? new DateTime(2099, 1, 1), Name = "Evento uno", Description = "test", Place = "test", MealType = "test" },
+            new Event { Id = 2, EndDate = new DateTime(2099, 1, 1), Name = "Evento dos", Description = "test", Place = "test", MealType = "test" });
         context.WorkGroups.AddRange(
-            new WorkGroup { Id = 1, Name = "Primero", Description = "Conservar descripción", EventId = 1, CoordinatorId = "owner" },
+            new WorkGroup { Id = 1, Name = "Primero", Description = "Conservar descripción", EventId = missingEvent ? 999 : 1, CoordinatorId = "owner" },
             new WorkGroup { Id = 2, Name = "Segundo", EventId = 1, CoordinatorId = "owner" },
             new WorkGroup { Id = 3, Name = "Otro evento", EventId = 2, CoordinatorId = "cross" },
             new WorkGroup { Id = 4, Name = "Ocupado", EventId = 1, CoordinatorId = "busy" });
@@ -163,6 +163,7 @@ internal sealed class AdministrationFixture : IAsyncDisposable
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Services.AddSingleton(context);
+        builder.Services.AddSingleton<TimeProvider>(clock ?? TimeProvider.System);
         builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
         builder.Services.AddScoped(typeof(IGenericUnitOfWork<>), typeof(GenericUnitOfWork<>));
         builder.Services.AddScoped<IWorkGroupsRepository, WorkGroupsRepository>();
