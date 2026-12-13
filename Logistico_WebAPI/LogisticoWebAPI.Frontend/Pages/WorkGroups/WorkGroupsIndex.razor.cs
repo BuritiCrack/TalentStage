@@ -18,6 +18,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         public List<WorkGroupMember> Members { get; set; } = [];
         private string EventName { get; set; } = string.Empty;
         private CurrentUserDTO? CurrentUser;
+        private bool IsAuthorizationPending = true;
         [Inject] public IRepository Repository { get; set; } = null!;
         [Inject] private NavigationManager NavigationManager { get; set; } = null!;
         [Inject] private SweetAlertService SweetAlertService { get; set; } = null!;
@@ -39,6 +40,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         private async Task LoadCurrentUserAsync()
         {
+            IsAuthorizationPending = true;
             CurrentUser = null;
             try
             {
@@ -48,6 +50,10 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
             {
                 // Fail closed: administrative controls require a successful current-user lookup.
+            }
+            finally
+            {
+                IsAuthorizationPending = false;
             }
         }
 

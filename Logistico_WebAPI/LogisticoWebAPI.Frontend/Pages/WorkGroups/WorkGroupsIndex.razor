@@ -1,6 +1,10 @@
 ﻿@page "/events/workgroups/{EventId:int}"
 
-@if (!IsAdministrator)
+@if (IsAuthorizationPending)
+{
+    <Loading />
+}
+else if (!IsAdministrator)
 {
     <div class="alert alert-danger" role="alert">Acceso prohibido</div>
     <a href="/workgroups/mine" class="btn btn-secondary">Volver a mis grupos de trabajo</a>
