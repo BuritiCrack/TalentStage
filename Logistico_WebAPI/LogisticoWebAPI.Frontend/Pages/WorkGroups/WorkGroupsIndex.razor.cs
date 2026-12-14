@@ -19,6 +19,46 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         private string EventName { get; set; } = string.Empty;
         private CurrentUserDTO? CurrentUser;
         private bool IsAuthorizationPending = true;
+        private WorkGroupAssignmentsDTO? Assignments;
+        private bool AssignmentsLoading = true;
+        private string? AssignmentsError;
+        private bool ShowUnassigned;
+
+        private void ToggleUnassigned() => ShowUnassigned = !ShowUnassigned;
+
+        private async Task LoadAssignmentsAsync()
+        {
+            AssignmentsLoading = true;
+            Assignments = null;
+            AssignmentsError = null;
+            ShowUnassigned = false;
+            StateHasChanged();
+            try
+            {
+                var response = await Repository.GetAsync<WorkGroupAssignmentsDTO>($"api/events/{EventId}/workgroups/unassigned");
+                if (response.Error || response.Response is null)
+                    AssignmentsError = response.HttpResponseMessage.StatusCode == HttpStatusCode.NotFound
+                        ? "Evento no encontrado." : "No se pudo cargar el resumen de personas sin grupo.";
+                else Assignments = response.Response;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                AssignmentsError = "No se pudo cargar el resumen de personas sin grupo.";
+            }
+            finally
+            {
+                AssignmentsLoading = false;
+            }
+        }
+
+        private static string RoleLabel(LogisticoWebAPI.Shared.Enums.UserType role) => role switch
+        {
+            LogisticoWebAPI.Shared.Enums.UserType.SuperAdmin => "Administrador Principal",
+            LogisticoWebAPI.Shared.Enums.UserType.Admin => "Administrador",
+            LogisticoWebAPI.Shared.Enums.UserType.Coordinator => "Coordinador",
+            LogisticoWebAPI.Shared.Enums.UserType.User => "Usuario",
+            _ => "Rol desconocido"
+        };
         [Inject] public IRepository Repository { get; set; } = null!;
         [Inject] private NavigationManager NavigationManager { get; set; } = null!;
         [Inject] private SweetAlertService SweetAlertService { get; set; } = null!;
@@ -32,7 +72,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             if (!IsAdministrator) return;
             await LoadAsync();
             await LoadEventInfoAsycn();
-            //await LoadMembersASync();
+            await LoadAssignmentsAsync();
         }
 
         private bool IsAdministrator => CurrentUser?.UserType is "Admin" or "SuperAdmin";
@@ -172,6 +212,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             }
 
             await LoadAsync(CurrentPage);
+            await LoadAssignmentsAsync();
             var toast = SweetAlertService.Mixin(new SweetAlertOptions
             {
                 Icon = SweetAlertIcon.Success,

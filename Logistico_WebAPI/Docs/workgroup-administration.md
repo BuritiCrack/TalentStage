@@ -46,10 +46,27 @@ No se limpia ningún registro histórico. Véase [Diseño y limitaciones](workgr
 El formulario muestra los errores del servidor. Si se pierde la respuesta de una escritura, no la reintenta:
 hay que recargar para confirmar el estado antes de volver a editar.
 
+## Personas sin grupo
+
+En **Grupos de Trabajo** del evento, Admin y SuperAdmin ven **Aceptados / Asignados / Sin asignar**.
+**Ver personas sin grupo** despliega una lista de nombres y roles persistidos; no asigna ni modifica personas.
+El resumen abarca todo el evento, independientemente del filtro o página de grupos, también en eventos terminados.
+Cuenta una vez cada persona aceptada. Se considera asignada si coordina o integra cualquier grupo del mismo evento,
+incluso con registros históricos duplicados o ambos vínculos. Las asignaciones en otros eventos no la excluyen.
+No se cuentan postulaciones pendientes, rechazadas ni canceladas.
+
+`GET /api/events/{eventId}/workgroups/unassigned` exige Admin/SuperAdmin persistido antes de consultar el evento.
+Responde `200` con `totalAccepted`, `assigned`, `unassigned` y `people` (solo `fullName` y `userType`),
+`401` sin autenticación, `403` sin permiso o `404` con `Evento no encontrado.`.
+No devuelve identificadores, correos ni entidades de usuario. No escribe ni cambia permisos.
+La pantalla carga resumen y lista en una sola solicitud; desplegar no consulta de nuevo.
+Tras eliminar un grupo confirmado, actualiza el resumen y cierra la lista. Ante un error muestra el aviso sin
+ocultar los grupos ni sus acciones y sin reintentos automáticos. Indica explícitamente carga y ausencia de personas.
+
 ## Verificación
 
 Las pruebas de consulta y administración están en `MyWorkGroupsTests`, `WorkGroupAdministrationTests`,
-`MyWorkGroupsUiTests` y `WorkGroupAdministrationUiTests`.
+`MyWorkGroupsUiTests`, `WorkGroupAdministrationUiTests`, `WorkGroupAssignmentsTests` y `WorkGroupAssignmentsUiTests`.
 Cubren el actor persistido, datos mínimos, pertenencia múltiple, elegibilidad, ownership inmediato,
 validación y ausencia de cambios parciales, además de los callbacks reales del formulario y la navegación existente.
 La ejecución y el resultado funcional quedan a cargo del padre de la tarea; este documento no declara pruebas aprobadas.

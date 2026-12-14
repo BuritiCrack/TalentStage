@@ -122,7 +122,7 @@ internal sealed class AdministrationFixture : IAsyncDisposable
         return JsonSerializer.Serialize(users.Value);
     }
 
-    public static async Task<AdministrationFixture> CreateAsync(TimeProvider? clock = null, DateTime? endDate = null, bool missingEvent = false)
+    public static async Task<AdministrationFixture> CreateAsync(TimeProvider? clock = null, DateTime? endDate = null, bool missingEvent = false, Action<DataContext>? seed = null)
     {
         var context = new DataContext(new DbContextOptionsBuilder<DataContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
@@ -157,6 +157,7 @@ internal sealed class AdministrationFixture : IAsyncDisposable
             ("pending", ApplicationStatus.Pending), ("rejected", ApplicationStatus.Rejected), ("cancelled", ApplicationStatus.CancelledByUser) })
             context.EventUsers.Add(new EventUser { EventId = 1, UserId = id, Status = status });
         context.EventUsers.Add(new EventUser { EventId = 2, UserId = "wrong-event", Status = ApplicationStatus.Accepted });
+        seed?.Invoke(context);
         await context.SaveChangesAsync();
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")));
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", Args = [] });

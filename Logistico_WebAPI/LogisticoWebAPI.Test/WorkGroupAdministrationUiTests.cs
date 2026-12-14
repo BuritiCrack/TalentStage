@@ -75,6 +75,7 @@ public class WorkGroupAdministrationUiTests
                 { new() { Id = 7, EventId = 3, Name = "Equipo original", CoordinatorId = "owner" } },
                 "api/workgroups/totalPages?eventId=3&filter=Equipo" => 1,
                 "/api/events/3" => new Event { Id = 3, Name = "Evento original" },
+                "api/events/3/workgroups/unassigned" => new WorkGroupAssignmentsDTO(),
                 _ => throw new NotSupportedException(url)
             }
         };

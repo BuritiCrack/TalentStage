@@ -33,7 +33,7 @@ public class WorkGroupDeletionUiTests
         {
             await renderer.ClickDeleteAsync();
             CollectionAssert.AreEqual(new[] { "/api/workgroups/7" }, repository.Deletes.ToArray());
-            CollectionAssert.AreEqual(new[] { "api/accounts/currentuser", ListUrl, PagesUrl, "/api/events/3", ListUrl, PagesUrl }, repository.Reads.ToArray());
+            CollectionAssert.AreEqual(new[] { "api/accounts/currentuser", ListUrl, PagesUrl, "/api/events/3", "api/events/3/workgroups/unassigned", ListUrl, PagesUrl, "api/events/3/workgroups/unassigned" }, repository.Reads.ToArray());
             Assert.IsFalse(renderer.Markup().Contains("Equipo eliminado"));
             StringAssert.Contains(renderer.Markup(), lastGroup ? "Grupos de Trabajo no encontrados" : "Equipo restante");
             Assert.AreEqual(2, js.Alerts.Count);
@@ -93,7 +93,7 @@ public class WorkGroupDeletionUiTests
     private const string PagesUrl = "api/workgroups/totalPages?eventId=3&filter=Equipo";
 
     private static void AssertInitialReads(DeletionRepository repository) => CollectionAssert.AreEqual(
-        new[] { "api/accounts/currentuser", ListUrl, PagesUrl, "/api/events/3" }, repository.Reads.ToArray());
+        new[] { "api/accounts/currentuser", ListUrl, PagesUrl, "/api/events/3", "api/events/3/workgroups/unassigned" }, repository.Reads.ToArray());
 
     private static void AssertConfirmation(ObservedAlert alert)
     {
@@ -103,7 +103,7 @@ public class WorkGroupDeletionUiTests
         StringAssert.Contains(alert.Text, "Equipo eliminado");
     }
 
-    private static async Task WithIndexAsync(bool confirm, HttpStatusCode status, bool lastGroup,
+    internal static async Task WithIndexAsync(bool confirm, HttpStatusCode status, bool lastGroup,
         Func<DeletionRenderer, DeletionRepository, DeletionJavaScript, DeletionNavigation, Task> assert)
     {
         var repository = new DeletionRepository(status, lastGroup);
@@ -125,7 +125,7 @@ public class WorkGroupDeletionUiTests
 
     // This test-only renderer intentionally uses Blazor's render tree to dispatch real clicks.
 #pragma warning disable BL0006
-    private sealed class DeletionRenderer(IServiceProvider services, ILoggerFactory logger) : Renderer(services, logger)
+    internal sealed class DeletionRenderer(IServiceProvider services, ILoggerFactory logger) : Renderer(services, logger)
     {
         private int root;
         public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
@@ -166,10 +166,13 @@ public class WorkGroupDeletionUiTests
             return text.ToString();
         }
 
-        public Task ClickDeleteAsync()
+        public Task ClickDeleteAsync() => ClickAsync("btn btn-danger btn-sm");
+        public Task TogglePeopleAsync() => ClickAsync("btn btn-outline-primary");
+
+        private Task ClickAsync(string buttonClass)
         {
             var handler = Frames(root).SkipWhile(frame => frame.FrameType != RenderTreeFrameType.Attribute ||
-                frame.AttributeName != "class" || !Equals(frame.AttributeValue, "btn btn-danger btn-sm"))
+                frame.AttributeName != "class" || !Equals(frame.AttributeValue, buttonClass))
                 .First(frame => frame.FrameType == RenderTreeFrameType.Attribute &&
                     frame.AttributeName == "onclick" && frame.AttributeEventHandlerId != 0);
             return DispatchEventAsync(handler.AttributeEventHandlerId, null, new MouseEventArgs())
@@ -201,7 +204,7 @@ public class WorkGroupDeletionUiTests
         }
     }
 
-    private sealed class ObservedAlert
+    internal sealed class ObservedAlert
     {
         public string? Title { get; set; }
         public string? Text { get; set; }
@@ -212,7 +215,7 @@ public class WorkGroupDeletionUiTests
         public string? CancelButtonText { get; set; }
     }
 
-    private sealed class DeletionJavaScript(bool confirm) : IJSRuntime
+    internal sealed class DeletionJavaScript(bool confirm) : IJSRuntime
     {
         public List<ObservedAlert> Alerts { get; } = [];
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
@@ -240,20 +243,24 @@ public class WorkGroupDeletionUiTests
             => InvokeAsync<TValue>(identifier, args);
     }
 
-    private sealed class DeletionNavigation : NavigationManager
+    internal sealed class DeletionNavigation : NavigationManager
     {
         public List<string> Destinations { get; } = [];
         public DeletionNavigation() => Initialize("http://localhost/", "http://localhost/events/workgroups/3");
         protected override void NavigateToCore(string uri, bool forceLoad) => Destinations.Add(uri);
     }
 
-    private sealed class DeletionRepository(HttpStatusCode status, bool lastGroup) : IRepository
+    internal sealed class DeletionRepository(HttpStatusCode status, bool lastGroup) : IRepository
     {
         public List<string> Reads { get; } = [];
         public List<string> Deletes { get; } = [];
         public Task<HttpResponseWrapper<T>> GetAsync<T>(string url)
         {
             Reads.Add(url);
+            if (url == "api/events/3/workgroups/unassigned")
+                return Task.FromResult(new HttpResponseWrapper<T>(JsonSerializer.Deserialize<T>(
+                    "{\"TotalAccepted\":5,\"Assigned\":3,\"Unassigned\":2,\"People\":[{\"FullName\":\"Ana Persona\",\"UserType\":2},{\"FullName\":\"Luis Persona\",\"UserType\":3}]}")!,
+                    false, new HttpResponseMessage(HttpStatusCode.OK)));
             object response = url switch
             {
                 "api/accounts/currentuser" => new CurrentUserDTO { UserId = "admin", UserType = "Admin" },

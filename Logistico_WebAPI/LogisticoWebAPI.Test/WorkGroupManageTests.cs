@@ -164,6 +164,7 @@ public class WorkGroupManageTests
                 new() { Id = 7, EventId = 3, Name = "Equipo propio", CoordinatorId = "owner" },
                 new() { Id = 8, EventId = 3, Name = "Equipo ajeno", CoordinatorId = "other" }
             };
+            else if (url == "api/events/3/workgroups/unassigned") response = new WorkGroupAssignmentsDTO();
             else if (url == "/api/events/3") response = new Event { Name = "Evento de prueba" };
             else throw new NotSupportedException(url);
             return Task.FromResult(new HttpResponseWrapper<T>((T?)response, status != HttpStatusCode.OK, new HttpResponseMessage(status)));
