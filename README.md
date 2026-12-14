@@ -1,786 +1,253 @@
-# 🚀 TalentStage - Sistema de Gestión de Eventos Logísticos
+# TalentStage
 
-<div align="center">
+TalentStage is a full-stack logistics event management application built with **ASP.NET Core** and **Blazor WebAssembly**. It supports event applications, role-based administration, workgroup assignments, coordinator tools, and per-group capacity limits.
 
-![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?style=for-the-badge&logo=dotnet)
-![Blazor](https://img.shields.io/badge/Blazor-WebAssembly-512BD4?style=for-the-badge&logo=blazor)
-![SQL Server](https://img.shields.io/badge/SQL%20Server-2022-CC2927?style=for-the-badge&logo=microsoft-sql-server)
-![Azure](https://img.shields.io/badge/Azure-Storage-0078D4?style=for-the-badge&logo=microsoft-azure)
+[Features](#features) · [Local setup](#local-setup) · [Workgroup rules](#workgroup-rules) · [Tests](#tests) · [Documentation](#documentation)
 
-**Sistema integral de gestión de eventos logísticos con autenticación, roles de usuario y aplicación de usuarios a eventos**
+## Features
 
-[Características](#-características-principales) •
-[Tecnologías](#-tecnologías-utilizadas) •
-[Instalación](#-instalación-y-configuración) •
-[Uso](#-uso) •
-[API](#-documentación-de-la-api)
+### Participants
 
-</div>
+- Register, confirm an email address, sign in, and recover or change a password.
+- Update a profile and upload a profile image.
+- Browse events, submit applications with comments, track application status, and cancel personal applications.
+- View a personal team from an event application: event name, group name, and coordinator name. This view does not expose the member list and remains available after the event ends.
 
----
+### Administrators
 
-## 📋 Descripción del Proyecto
+- Manage users, events, event applications, states, and cities.
+- Create and edit workgroups, select coordinators, and configure group capacity.
+- See accepted, assigned, and unassigned participant totals for an event, and inspect accepted people without a group.
+- Manage eligible members individually or in batches, subject to the same capacity and event-end restrictions as other authorized actors.
 
-**TalentStage** es una aplicación web full-stack desarrollada con **.NET 8** y **Blazor WebAssembly** que permite la gestión completa de eventos logísticos. El sistema facilita la organización de eventos, la aplicación de usuarios a estos eventos, y proporciona un panel de administración robusto para la gestión de usuarios, roles y estados de aplicaciones.
+### Coordinators
 
-### 🎯 Propósito
+- Access their assigned groups through the coordinator-only personal groups navigation.
+- Manage members of their own assigned groups, but not other coordinators' groups.
+- Use the same eligibility, exclusivity, capacity, and event-end rules enforced by the backend.
 
-El sistema está diseñado para empresas y organizaciones que necesitan:
-- Gestionar eventos logísticos de manera eficiente
-- Permitir que usuarios se postulen a eventos específicos
-- Administrar aplicaciones con estados (Pendiente, Aceptado, Rechazado, Cancelado)
-- Controlar acceso mediante autenticación JWT y roles
-- Gestionar datos geográficos de Colombia (Estados y Ciudades)
-- Almacenar y gestionar archivos e imágenes en la nube
+## Technology and structure
 
----
+| Area | Implementation |
+| --- | --- |
+| Runtime | .NET 8 / ASP.NET Core 8 |
+| Frontend | Blazor WebAssembly, Bootstrap, SweetAlert2, Blazored.Modal |
+| Persistence | SQL Server; Entity Framework Core 9.0.6 |
+| Authentication | ASP.NET Core Identity and JWT bearer tokens |
+| Images | Local disk in Development; Azure Blob Storage in other environments |
+| Email | MailKit with SMTP configuration |
+| API documentation | Swagger/OpenAPI, available in Development |
+| Tests | MSTest, HTTP integration tests, and rendered UI tests |
 
-## ✨ Características Principales
+Paths below are relative to the repository root:
 
-### 👥 Para Usuarios Generales
-
-- ✅ **Registro y Autenticación**
-  - Registro de nuevos usuarios con validación de email
-  - Login seguro con JWT tokens
-  - Recuperación de contraseña por correo electrónico
-  - Confirmación de email con enlaces seguros
-  
-- ✅ **Gestión de Perfil**
-  - Actualización de información personal
-  - Cambio de contraseña
-  - Carga de foto de perfil con almacenamiento en Azure Blob Storage
-  
-- ✅ **Eventos**
-  - Visualización de eventos disponibles
-  - Aplicación a eventos con comentarios
-  - Seguimiento del estado de aplicaciones (Pendiente, Aceptado, Rechazado)
-  - Cancelación de aplicaciones propias
-  - Visualización de historial de aplicaciones
-
-### 👨‍💼 Para Administradores
-
-- ✅ **Gestión de Usuarios**
-  - Visualización de todos los usuarios del sistema
-  - Activación/Desactivación de cuentas de usuario
-  - Visualización del estado de confirmación de email
-  - Gestión de roles (Admin, User)
-  
-- ✅ **Gestión de Eventos**
-  - Creación de nuevos eventos
-  - Edición y eliminación de eventos
-  - Visualización de todas las aplicaciones por evento
-  - Gestión de estados de aplicaciones
-  
-- ✅ **Gestión de Aplicaciones**
-  - Revisión de aplicaciones pendientes
-  - Aceptación o rechazo de aplicaciones con comentarios
-  - Visualización de estadísticas de eventos
-  
-- ✅ **Gestión Geográfica**
-  - Administración de estados de Colombia
-  - Administración de ciudades por estado
-  - Datos precargados mediante SeedDb
-
----
-
-## 🏗️ Arquitectura del Sistema
-
-El proyecto sigue una **arquitectura en capas** con separación clara de responsabilidades:
-
-### 📦 Estructura de Capas
-
-```
-Logistica_WebAPI/
-│
-├── 📁 LogisticoWebAPI.Backend/          # Capa de API REST
-│   ├── Controllers/                      # Controladores de la API
-│   ├── Data/                             # DbContext y configuraciones EF Core
-│   ├── Helpers/                          # Utilidades y helpers
-│   ├── Migrations/                       # Migraciones de Entity Framework
-│   ├── Repositories/                     # Implementación del patrón Repository
-│   │   ├── Interfaces/                   # Contratos de repositorios
-│   │   └── Implementations/              # Implementaciones concretas
-│   ├── UnitsOfWork/                      # Patrón Unit of Work
-│   │   ├── Interfaces/                   # Contratos de UoW
-│   │   └── Implementations/              # Implementaciones concretas
-│   └── Program.cs                        # Configuración y arranque de la API
-│
-├── 📁 LogisticoWebAPI.Frontend/         # Capa de Presentación (Blazor WASM)
-│   ├── Pages/                            # Páginas Razor
-│   │   ├── Auth/                         # Autenticación y registro
-│   │   ├── Events/                       # Gestión de eventos
-│   │   ├── Users/                        # Gestión de usuarios
-│   │   ├── States/                       # Gestión de estados
-│   │   └── Cities/                       # Gestión de ciudades
-│   ├── Repositories/                     # Repositorios HTTP del frontend
-│   ├── Services/                         # Servicios del frontend
-│   └── Program.cs                        # Configuración de Blazor WASM
-│
-└── 📁 LogisticoWebAPI.Shared/           # Capa de Entidades y DTOs Compartidos
-    ├── Entities/                         # Modelos de dominio
-    ├── DTOs/                             # Data Transfer Objects
-    ├── Enums/                            # Enumeraciones
-    └── Responses/                        # Objetos de respuesta estandarizados
+```text
+Logistico_WebAPI/
+├── Logistico_WebAPI.sln
+├── LogisticoWebAPI.Backend/       # Controllers, repositories, units of work, EF context and migrations
+├── LogisticoWebAPI.Frontend/      # Razor pages, authentication provider and HTTP repositories
+├── LogisticoWebAPI.Shared/        # Shared entities, DTOs, enums and responses
+├── LogisticoWebAPI.Test/          # Automated regression tests
+└── Docs/                         # Workgroup, branching and CI documentation
+.github/
+├── scripts/                      # CI validation and artifact tooling
+└── workflows/ci-cd.yml            # Validation, build/test and artifact pipeline
 ```
 
-### 🔄 Patrones de Diseño Implementados
+The backend uses dependency injection, repository and unit-of-work abstractions, and shared DTOs. `LogisticoWebAPI.Shared` is a library dependency, not a separate service to start.
 
-- **Repository Pattern**: Abstracción de acceso a datos
-- **Unit of Work Pattern**: Gestión de transacciones
-- **Dependency Injection**: Inyección de dependencias nativa de .NET
-- **Generic Repository**: Repositorio genérico para operaciones CRUD comunes
-- **DTO Pattern**: Separación entre entidades de dominio y objetos de transferencia
+## Local setup
 
----
+### 1. Prerequisites and clone
 
-## 🗄️ Modelo de Datos
+- A .NET SDK capable of building the `net8.0` projects, with the .NET 8 runtime available.
+- SQL Server, or SQL Server LocalDB for a compatible Windows development setup.
+- Git and, optionally, Visual Studio 2022 or another .NET-capable editor.
+- SMTP configuration for account confirmation and recovery workflows.
+- An Entity Framework CLI compatible with the project's **EF Core 9.0.6** packages if applying migrations from the command line.
 
-### Entidades Principales
-
-#### 👤 **User** (IdentityUser)
-```csharp
-- Id: string (GUID)
-- FirstName: string
-- LastName: string
-- Document: string
-- Address: string
-- Photo: string (URL de Azure Blob)
-- UserType: UserType (Admin, User)
-- City: City
-- IsActive: bool
-- EmailConfirmed: bool
-- Eps: string
-- PensionFund: string
-- Experience: string
-```
-
-#### 📅 **Event**
-```csharp
-- Id: int
-- Name: string
-- Description: string
-- StartDate: DateTime
-- EndDate: DateTime
-- Location: string
-- MaxParticipants: int
-- ImageUrl: string
-```
-
-#### 🎫 **EventUser** (Relación Many-to-Many)
-```csharp
-- Id: int
-- UserId: string
-- EventId: int
-- Status: ApplicationStatus
-- RegistrationDate: DateTime
-- UserComments: string
-- AdminComments: string
-- LastUpdated: DateTime
-```
-
-#### 🌎 **State** (Estados de Colombia)
-```csharp
-- Id: int
-- Name: string
-- Cities: List<City>
-```
-
-#### 🏙️ **City** (Ciudades de Colombia)
-```csharp
-- Id: int
-- Name: string
-- StateId: int
-- State: State
-```
-
-### 📊 Enumeraciones
-
-#### **ApplicationStatus**
-```csharp
-Pending = 0          // Estado inicial al aplicar
-Accepted = 1         // Aceptado por administrador
-Rejected = 2         // Rechazado por administrador
-CancelledByUser = 3  // Cancelado por el usuario
-```
-
-#### **UserType**
-```csharp
-Admin = 0    // Administrador del sistema
-User = 1     // Usuario estándar
-```
-
----
-
-## 🛠️ Tecnologías Utilizadas
-
-### Backend (API)
-
-| Tecnología | Versión | Propósito |
-|------------|---------|-----------|
-| **.NET** | 8.0 | Framework principal |
-| **ASP.NET Core** | 8.0 | API REST |
-| **Entity Framework Core** | 9.0.0 | ORM y acceso a datos |
-| **SQL Server** | 2022 | Base de datos |
-| **ASP.NET Core Identity** | 8.0 | Autenticación y autorización |
-| **JWT Bearer** | 8.0 | Tokens de autenticación |
-| **Azure Storage Blobs** | - | Almacenamiento de archivos |
-| **MailKit** | - | Envío de correos electrónicos |
-| **Swashbuckle** | 6.6.2 | Documentación Swagger/OpenAPI |
-
-### Frontend (Web App)
-
-| Tecnología | Versión | Propósito |
-|------------|---------|-----------|
-| **Blazor WebAssembly** | .NET 8.0 | SPA Framework |
-| **Bootstrap** | 5.x | Framework CSS |
-| **SweetAlert2** | - | Alertas y confirmaciones |
-| **CurrieTechnologies.Razor.SweetAlert2** | - | Integración SweetAlert2 con Blazor |
-
-### Herramientas y Servicios
-
-- **GitHub** - Control de versiones
-- **Azure Storage** - Almacenamiento en la nube
-- **SMTP Gmail** - Servicio de correo electrónico
-- **Swagger UI** - Documentación interactiva de API
-
----
-
-## 📥 Instalación y Configuración
-
-### Prerrequisitos
-
-Asegúrate de tener instalado:
-
-- ✅ [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) o superior
-- ✅ [SQL Server 2022](https://www.microsoft.com/sql-server) o SQL Server LocalDB
-- ✅ [Visual Studio 2022](https://visualstudio.microsoft.com/) o [VS Code](https://code.visualstudio.com/)
-- ✅ [Git](https://git-scm.com/)
-- ✅ Cuenta de [Azure Storage](https://azure.microsoft.com/) (opcional, para almacenamiento de archivos)
-
-### 🔧 Configuración Paso a Paso
-
-#### 1. Clonar el Repositorio
+Azure Storage is not required for image uploads in Development.
 
 ```bash
-git clone https://github.com/BuritiCrack/Logistica.git
-cd Logistica/Logistico_WebAPI
+git clone https://github.com/BuritiCrack/TalentStage.git
+cd TalentStage
+dotnet restore Logistico_WebAPI/Logistico_WebAPI.sln
 ```
 
-#### 2. Configurar la Cadena de Conexión
+### 2. Configure the backend
 
-Edita el archivo `appsettings.json` en el proyecto Backend:
+Keep local configuration in the backend's development settings or an appropriate secret/environment configuration source. Never commit real connection credentials, SMTP passwords, storage keys, or JWT signing keys.
+
+The actual database configuration key is **`ConnectionStrings:LogisticoDatabase`**, not `DefaultConnection`.
+
+| Setting | Explicit environment override | Purpose |
+| --- | --- | --- |
+| `ConnectionStrings:LogisticoDatabase` | `LOGISTICO_DATABASE_CONNECTION` | SQL Server connection |
+| `jwtKey` | `JWT_SECRET_KEY` | JWT signing key |
+| `Mail:Password` | `MAIL_SECRET` | SMTP password |
+| `ConnectionStrings:AzureStorage` | `AZURE_STORAGE_CONNECTION` | Azure images outside Development |
+
+The explicit environment overrides above take precedence over their corresponding configuration entries. The normal ASP.NET Core configuration chain also applies to the fallback entries.
+
+Example configuration **shape only**; replace the placeholders locally:
 
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Server=localhost;Database=LogisticoDB;Trusted_Connection=True;TrustServerCertificate=True;"
-  }
-}
-```
-
-Para SQL Server LocalDB usa:
-```json
-"DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=LogisticoDB;Trusted_Connection=True;MultipleActiveResultSets=true"
-```
-
-#### 3. Configurar almacenamiento de imágenes
-
-En **Development** (`ASPNETCORE_ENVIRONMENT=Development`) se usa `LocalFileStorage` automáticamente, sin conexión a Azure. Guarda los bytes recibidos en `Logistico_WebAPI/LogisticoWebAPI.Backend/wwwroot/uploads/{contenedor}/{guid}.jpg` (o `.png`). Las carpetas se crean automáticamente y los archivos de ejecución se excluyen de Git.
-
-- Las imágenes son **públicas**, sin autenticación, mediante `/uploads/{contenedor}/{archivo}` en el backend; no guardes documentos privados allí.
-- Se devuelven URLs absolutas con esquema, host, puerto y base de ruta de la petición actual, sin puertos fijos. Usa el backend por la dirección que también pueda alcanzar el navegador; detrás de un proxy, configura correctamente el host y esquema de la petición.
-- Solo se aceptan extensiones `.jpg` y `.png`; no se valida ni convierte el contenido de la imagen. Los nombres de contenedor deben ser simples, en minúsculas, sin rutas.
-- La edición elimina el archivo local anterior y guarda uno nuevo; borrar un archivo inexistente es idempotente. Las URLs de otros orígenes (incluido Azure) no se eliminan desde el almacenamiento local.
-- **No hay migración de referencias existentes**: las imágenes antiguas de Azure siguen dependiendo de su URL y disponibilidad en Azure. Cambiar de entorno no copia archivos ni reescribe URLs.
-- El disco puede ser efímero en contenedores o despliegues. Conserva copias de seguridad junto con los datos que referencian los archivos; borrar `uploads` pierde esas imágenes. No permitas que otros procesos creen enlaces simbólicos o modifiquen concurrentemente el árbol de almacenamiento.
-
-En **cualquier otro entorno** se conserva `FileStorage` (Azure Blob Storage) y se requiere `AZURE_STORAGE_CONNECTION` o `ConnectionStrings:AzureStorage`:
-
-```json
-{
-  "ConnectionStrings": {
-    "AzureStorage": "DefaultEndpointsProtocol=https;AccountName=tu_cuenta;AccountKey=tu_clave;EndpointSuffix=core.windows.net"
-  }
-}
-```
-
-#### 4. Configurar Email (Opcional)
-
-Para envío de correos de confirmación:
-
-```json
-{
+    "LogisticoDatabase": "Server=localhost;Database=LogisticoDB;Trusted_Connection=True;TrustServerCertificate=True;"
+  },
+  "jwtKey": "<provide-a-long-random-local-signing-key>",
   "Mail": {
-    "From": "tu_email@gmail.com",
-    "Name": "Sistema Logístico",
-    "Password": "tu_contraseña_de_aplicacion",
-    "Smtp": "smtp.gmail.com",
-    "Port": 587
-  }
+    "From": "<sender-email>",
+    "Name": "TalentStage",
+    "Smtp": "<smtp-host>",
+    "Port": 587,
+    "Password": "<smtp-secret>"
+  },
+  "Url Frontend": "localhost:7241"
 }
 ```
 
-**Nota**: Para Gmail, necesitas crear una [contraseña de aplicación](https://myaccount.google.com/apppasswords).
+The backend requires the database connection, JWT key, and mail-password setting at startup. Email delivery also needs valid sender and SMTP settings; do not assume account confirmation works without a mail service. For Gmail, use an application password where required, not your regular account password.
 
-#### 5. Restaurar Dependencias
+For Windows LocalDB, a connection can use `Server=(localdb)\\MSSQLLocalDB` with Windows authentication. Confirm the intended server and database before running any migration.
 
-```bash
-# Backend
-cd LogisticoWebAPI.Backend
-dotnet restore
+### 3. Prepare the database
 
-# Frontend
-cd ../LogisticoWebAPI.Frontend
-dotnet restore
+**Back up an existing database before changing its schema.** Review pending migrations and the configured target; do not point development tooling at a production database accidentally.
 
-# Shared
-cd ../LogisticoWebAPI.Shared
-dotnet restore
-```
-
-#### 6. Aplicar Migraciones a la Base de Datos
+From the repository root, with compatible EF tooling available:
 
 ```bash
-cd LogisticoWebAPI.Backend
-dotnet ef database update
+dotnet ef migrations list --project Logistico_WebAPI/LogisticoWebAPI.Backend --startup-project Logistico_WebAPI/LogisticoWebAPI.Backend
+dotnet ef database update --project Logistico_WebAPI/LogisticoWebAPI.Backend --startup-project Logistico_WebAPI/LogisticoWebAPI.Backend
 ```
 
-Esto creará la base de datos y aplicará todas las migraciones, incluyendo:
-- ✅ Tabla de usuarios (Identity)
-- ✅ Tabla de eventos
-- ✅ Tabla de estados y ciudades de Colombia
-- ✅ Tabla de aplicaciones (EventUsers)
-- ✅ Datos semilla (Usuario admin, estados y ciudades)
+`database update` applies pending migrations, not just the most recent one. The backend startup code invokes `SeedDb`; do not treat startup-project tooling as guaranteed side-effect-free. Review that initialization path before using it against existing data.
 
-#### 7. Ejecutar el Backend (API)
+For workgroup capacity, **`20260720000000_AddWorkGroupCapacity` must be applied before running the new workgroup queries**. It adds `WorkGroups.Capacity` as a nullable integer with no default or backfill. If the code runs against an older schema, SQL Server returns `Invalid column name 'Capacity'`.
+
+Migrations update the schema. Application startup separately invokes the seed routine; applying migrations is not the same as seeding users or geographic data. Review `LogisticoWebAPI.Backend/Data/SeedDb.cs` before the first launch, and secure any seeded accounts. Do not rely on development seed accounts for a public deployment.
+
+### 4. Run both applications
+
+Use the HTTPS launch profiles so the frontend matches its currently configured API address:
 
 ```bash
-cd LogisticoWebAPI.Backend
-dotnet run
+# Terminal 1, from the repository root
+dotnet run --project Logistico_WebAPI/LogisticoWebAPI.Backend --launch-profile https
 ```
-
-La API estará disponible en:
-- 🌐 HTTP: `http://localhost:5223`
-- 🔒 HTTPS: `https://localhost:7172`
-- 📋 Swagger: `http://localhost:5223/swagger`
-
-#### 8. Ejecutar el Frontend (en otra terminal)
 
 ```bash
-cd LogisticoWebAPI.Frontend
-dotnet run
+# Terminal 2, from the repository root
+dotnet run --project Logistico_WebAPI/LogisticoWebAPI.Frontend --launch-profile https
 ```
 
-El frontend estará disponible en:
-- 🌐 `http://localhost:5058`
-- 🔒 `https://localhost:7241`
+| Service | Development address |
+| --- | --- |
+| Backend | `https://localhost:7172` |
+| Swagger | `https://localhost:7172/swagger` |
+| Frontend | `https://localhost:7241` |
 
----
+The frontend currently sets its API base address directly in `LogisticoWebAPI.Frontend/Program.cs` to `https://localhost:7172/`. Adjust it if the backend address changes; changing a launch profile alone does not update that client address. Set up and trust a local HTTPS development certificate if your environment requires one.
 
-## 🎮 Uso
+In Visual Studio, configure **both Backend and Frontend** as startup projects. Shared builds as a dependency and should not be configured as a separate startup service.
 
-### Acceso Inicial
+## Workgroup rules
 
-Al ejecutar la aplicación por primera vez, el sistema crea automáticamente un usuario administrador:
+| Rule | Current behavior |
+| --- | --- |
+| Administrative configuration | Only persisted Admin/SuperAdmin users may create groups or configure their capacity. A claimed role alone does not bypass the server checks. |
+| Coordinator permissions | An assigned coordinator manages members only within their own group. Administrative group configuration is separate. |
+| Eligibility | Participants must meet the backend's event application and membership requirements. |
+| Exclusivity | A person cannot be assigned to multiple workgroups for the same event. |
+| Counting | Only members consume capacity; the coordinator does not consume a place. |
+| New groups | Require a positive integer capacity. Capacity belongs to the group, not the event. |
+| Existing groups | Remain unconfigured (`NULL`) until an administrator sets a limit; no default capacity is invented. |
+| Capacity edits | A limit cannot be reduced below current membership. Omitting or sending `null` does not clear an already configured limit. |
+| Full groups | Further additions are rejected for everyone, including administrators. Removing members remains a separate operation. |
+| Batches and concurrency | Batch additions are atomic. SQL Server group-row locking coordinates additions and capacity edits to prevent overfilling under concurrent requests. |
+| Ended events | Additions and removals are blocked at or after the event end time, interpreted as Colombian wall time (UTC-5). Read-only views remain available. |
 
-```
-📧 Email: admin@yopmail.com
-🔑 Contraseña: 123456
-👤 Rol: Admin
-```
+The interface displays occupancy, configured capacity, and remaining places or an unconfigured-capacity state. Full groups do not bypass server validation even when a request is sent outside the UI.
 
-**⚠️ IMPORTANTE**: Cambia esta contraseña después del primer inicio de sesión en un entorno de producción.
+See the [member rules](Logistico_WebAPI/Docs/workgroup-members.md), [administration guide](Logistico_WebAPI/Docs/workgroup-administration.md), and [design notes](Logistico_WebAPI/Docs/workgroup-design.md) for detailed routes and response behavior. These detailed documents currently retain their existing language.
 
-### Flujo de Trabajo Típico
+## Images and storage
 
-#### Para Usuarios:
+### Development: local files
 
-1. **Registro**
-   - Ir a la página de registro
-   - Completar el formulario con datos personales
-   - Seleccionar estado y ciudad
-   - Confirmar email mediante el enlace enviado (si está configurado el email)
+`LocalFileStorage` stores uploaded bytes under:
 
-2. **Aplicar a un Evento**
-   - Navegar a la lista de eventos disponibles
-   - Seleccionar un evento de interés
-   - Click en "Aplicar a este evento"
-   - Agregar comentarios opcionales
-   - Confirmar aplicación
-   - El estado inicial será "Pendiente"
-
-3. **Ver Estado de Aplicaciones**
-   - Ir a "Mis Aplicaciones"
-   - Ver estado actual: Pendiente, Aceptado, Rechazado
-   - Cancelar aplicación si es necesario (cambiará a "Cancelado por Usuario")
-
-#### Para Administradores:
-
-1. **Gestionar Eventos**
-   - Crear nuevos eventos con información completa
-   - Editar eventos existentes
-   - Eliminar eventos
-   - Ver todas las aplicaciones por evento
-
-2. **Revisar Aplicaciones**
-   - Ver lista de aplicaciones pendientes
-   - Ver detalles del usuario que aplicó
-   - Aceptar aplicación con comentarios del admin
-   - Rechazar aplicación con motivo
-   - Ver historial de aplicaciones por evento
-
-3. **Gestionar Usuarios**
-   - Ver lista completa de usuarios
-   - Activar/Desactivar cuentas de usuario
-   - Ver estado de confirmación de email
-   - Ver información detallada de cada usuario
-
-4. **Gestionar Geografía**
-   - Administrar estados de Colombia
-   - Administrar ciudades por estado
-   - Crear, editar o eliminar ubicaciones
-
----
-
-## 📡 Documentación de la API
-
-### Endpoints Principales
-
-#### 🔐 Autenticación (`/api/accounts`)
-
-```http
-POST   /api/accounts/register              # Registrar nuevo usuario
-POST   /api/accounts/login                 # Iniciar sesión
-GET    /api/accounts/ConfirmEmail          # Confirmar email
-POST   /api/accounts/RecoverPassword       # Recuperar contraseña
-POST   /api/accounts/ResetPassword         # Restablecer contraseña
-PUT    /api/accounts/ChangePassword        # Cambiar contraseña
-PUT    /api/accounts/ChangeStatus/{id}     # Activar/Desactivar usuario [Admin]
-GET    /api/accounts/users                 # Listar usuarios [Admin]
-GET    /api/accounts/user                  # Obtener usuario actual
+```text
+Logistico_WebAPI/LogisticoWebAPI.Backend/wwwroot/uploads/{container}/{generated-name}.jpg
 ```
 
-#### 📅 Eventos (`/api/events`)
+PNG files are also supported. Directories are created as needed; runtime uploads are excluded from Git.
 
-```http
-GET    /api/events                         # Obtener todos los eventos
-GET    /api/events/{id}                    # Obtener evento por ID
-POST   /api/events                         # Crear evento [Admin]
-PUT    /api/events                         # Actualizar evento [Admin]
-DELETE /api/events/{id}                    # Eliminar evento [Admin]
-GET    /api/events/totalPages              # Obtener total de páginas
-```
+- Images are served **publicly, without authentication**, from the backend's `/uploads/...` path. Do not put private documents there.
+- Returned absolute URLs use the current request's scheme, host, port, and path base. Use a backend address the browser can reach; configure proxy forwarding appropriately when relevant.
+- Only `.jpg` and `.png` extensions are accepted. The storage implementation does not validate or convert the image bytes. Container names must be simple lowercase names, not paths.
+- Replacing a local image deletes the old local file and writes a new one. Deleting a missing file is idempotent; URLs from other origins are not deleted by the local implementation.
+- Switching environments does not migrate images or rewrite stored URLs. Existing Azure images still depend on their original Azure URLs.
+- Back up uploaded files together with the data that references them. Ephemeral disks and deleting `uploads` can lose images. Do not allow other processes to create symbolic links or concurrently modify the storage tree.
 
-#### 🎫 Aplicaciones a Eventos (`/api/eventapplications`)
+### Other environments: Azure Blob Storage
 
-```http
-POST   /api/eventapplications/apply/{eventId}                    # Aplicar a evento
-DELETE /api/eventapplications/cancel/{eventId}                   # Cancelar aplicación
-GET    /api/eventapplications/myapplications                     # Ver mis aplicaciones
-GET    /api/eventapplications/event/{eventId}/applications       # Ver aplicaciones de un evento [Admin]
-PUT    /api/eventapplications/updatestatus                       # Actualizar estado [Admin]
-GET    /api/eventapplications/{applicationId}                    # Ver detalles de aplicación
-```
+All environments other than Development select Azure-backed `FileStorage`, requiring `AZURE_STORAGE_CONNECTION` or `ConnectionStrings:AzureStorage`. Supply the connection securely; do not commit storage account keys.
 
-#### 🌎 Estados (`/api/states`)
+## API and authentication
 
-```http
-GET    /api/states                         # Obtener todos los estados
-GET    /api/states/{id}                    # Obtener estado por ID
-POST   /api/states                         # Crear estado [Admin]
-PUT    /api/states                         # Actualizar estado [Admin]
-DELETE /api/states/{id}                    # Eliminar estado [Admin]
-GET    /api/states/combo                   # Obtener estados para combo
-```
+Swagger lists the available controllers, request models, and responses in Development. Use it as the executable API reference rather than relying on a static endpoint inventory.
 
-#### 🏙️ Ciudades (`/api/cities`)
+The API covers accounts, events, event applications, states, cities, and workgroups, including administrative summaries, assignments, and member-management operations.
 
-```http
-GET    /api/cities                         # Obtener todas las ciudades
-GET    /api/cities/{id}                    # Obtener ciudad por ID
-POST   /api/cities                         # Crear ciudad [Admin]
-PUT    /api/cities                         # Actualizar ciudad [Admin]
-DELETE /api/cities/{id}                    # Eliminar ciudad [Admin]
-GET    /api/cities/combo/{stateId}         # Obtener ciudades por estado
-```
+1. Sign in through the accounts API to obtain a JWT.
+2. In Swagger, select **Authorize** and enter `Bearer <token>`.
+3. Call the endpoints permitted for the authenticated account.
 
-### 📄 Swagger UI
+Roles are `SuperAdmin`, `Admin`, `Coordinator`, and `User`; permissions are endpoint-specific. The backend uses Identity password hashing, confirmed-email sign-in, token validation, and persisted-user checks for sensitive workgroup operations.
 
-Accede a la documentación interactiva de la API en:
+The current configuration is **not a production-hardening guarantee**: JWT issuer/audience validation is disabled, CORS currently accepts arbitrary origins with credentials, and the password policy is permissive. Review these settings, secret management, seed behavior, storage exposure, and error responses before exposing a deployment publicly. Never share bearer tokens or complete exception dumps containing request headers.
 
-```
-http://localhost:5223/swagger
-```
+## Tests
 
-Desde Swagger puedes:
-- ✅ Ver todos los endpoints disponibles
-- ✅ Probar peticiones directamente
-- ✅ Ver esquemas de datos (DTOs y Entities)
-- ✅ Autenticarte con JWT tokens
-- ✅ Ver respuestas de ejemplo
-
-### 🔑 Autenticación en Swagger
-
-1. Haz login en `/api/accounts/login`
-2. Copia el token JWT de la respuesta
-3. Click en el botón "Authorize" en Swagger
-4. Ingresa: `Bearer {tu_token}`
-5. Ahora puedes probar endpoints protegidos
-
----
-
-## 🔒 Seguridad
-
-### Autenticación JWT
-
-El sistema utiliza **JSON Web Tokens (JWT)** para autenticación:
-
-1. El usuario se autentica con email y contraseña
-2. El servidor genera un token JWT válido por 24 horas
-3. El cliente envía el token en el header `Authorization: Bearer {token}`
-4. El servidor valida el token en cada petición protegida
-
-### Roles y Autorización
-
-- **Admin**: Acceso completo al sistema
-  - Gestión de usuarios
-  - Gestión de eventos
-  - Gestión de aplicaciones
-  - Gestión de estados y ciudades
-  
-- **User**: Acceso limitado
-  - Ver eventos
-  - Aplicar a eventos
-  - Ver y cancelar sus propias aplicaciones
-  - Gestionar su perfil
-
-### Protección de Datos
-
-- ✅ Contraseñas hasheadas con ASP.NET Core Identity
-- ✅ Confirmación de email obligatoria (configurable)
-- ✅ Tokens de recuperación de contraseña con expiración
-- ✅ Validación de entrada en todos los endpoints
-- ✅ CORS configurado para orígenes específicos
-- ✅ HTTPS recomendado para producción
-
----
-
-## 📁 Estructura de Archivos Clave
-
-```
-Logistica_WebAPI/
-├── LogisticoWebAPI.Backend/
-│   ├── Controllers/
-│   │   ├── AccountsController.cs              # Autenticación y usuarios
-│   │   ├── EventsController.cs                # Gestión de eventos
-│   │   ├── EventApplicationsController.cs     # Aplicaciones a eventos
-│   │   ├── StatesController.cs                # Gestión de estados
-│   │   └── CitiesController.cs                # Gestión de ciudades
-│   ├── Data/
-│   │   ├── DataContext.cs                     # DbContext principal
-│   │   └── SeedDb.cs                          # Datos semilla
-│   ├── Helpers/
-│   │   ├── IFileStorage.cs                    # Interfaz almacenamiento
-│   │   ├── LocalFileStorage.cs                # Disco local en Development
-│   │   └── FileStorage.cs                     # Implementación Azure Blob
-│   ├── Repositories/
-│   │   ├── Implementations/
-│   │   │   ├── GenericRepository.cs           # Repositorio genérico
-│   │   │   ├── UsersRepository.cs             # Repositorio de usuarios
-│   │   │   ├── EventsRepository.cs            # Repositorio de eventos
-│   │   │   ├── EventUsersRepository.cs        # Repositorio de aplicaciones
-│   │   │   ├── StatesRepository.cs            # Repositorio de estados
-│   │   │   └── CitiesRepository.cs            # Repositorio de ciudades
-│   │   └── Interfaces/
-│   │       ├── IGenericRepository.cs
-│   │       ├── IUsersRepository.cs
-│   │       ├── IEventsRepository.cs
-│   │       └── IEventUsersRepository.cs
-│   ├── UnitsOfWork/
-│   │   ├── Implementations/
-│   │   │   ├── GenericUnitOfWork.cs
-│   │   │   ├── UsersUnitOfWork.cs
-│   │   │   ├── EventsUnitOfWork.cs
-│   │   │   ├── EventUsersUnitOfWork.cs
-│   │   │   ├── StatesUnitOfWork.cs
-│   │   │   └── CitiesUnitOfWork.cs
-│   │   └── Interfaces/
-│   │       ├── IGenericUnitOfWork.cs
-│   │       ├── IUsersUnitOfWork.cs
-│   │       └── IEventUsersUnitOfWork.cs
-│   ├── Migrations/                            # Migraciones EF Core
-│   ├── appsettings.json                       # Configuración
-│   └── Program.cs                             # Configuración de la API
-│
-├── LogisticoWebAPI.Frontend/
-│   ├── Pages/
-│   │   ├── Auth/
-│   │   │   ├── Login.razor                    # Página de login
-│   │   │   ├── Register.razor                 # Registro de usuarios
-│   │   │   ├── ConfirmEmail.razor             # Confirmación de email
-│   │   │   └── ChangePassword.razor           # Cambio de contraseña
-│   │   ├── Events/
-│   │   │   ├── EventsIndex.razor              # Lista de eventos (Admin)
-│   │   │   ├── EventCreate.razor              # Crear evento
-│   │   │   ├── EventEdit.razor                # Editar evento
-│   │   │   └── AvailableEvents.razor          # Eventos disponibles (User)
-│   │   ├── Users/
-│   │   │   └── UsersIndex.razor               # Gestión de usuarios
-│   │   ├── States/
-│   │   │   ├── StatesIndex.razor              # Lista de estados
-│   │   │   └── StateEdit.razor                # Editar estado
-│   │   └── Cities/
-│   │       ├── CitiesIndex.razor              # Lista de ciudades
-│   │       └── CityEdit.razor                 # Editar ciudad
-│   ├── Repositories/
-│   │   └── IRepository.cs                     # Interfaz de repositorio HTTP
-│   ├── AuthenticationProviders/
-│   │   └── AuthenticationProviderJWT.cs       # Proveedor de autenticación
-│   └── Program.cs                             # Configuración de Blazor
-│
-└── LogisticoWebAPI.Shared/
-    ├── Entities/
-    │   ├── User.cs                            # Entidad de usuario
-    │   ├── Event.cs                           # Entidad de evento
-    │   ├── EventUser.cs                       # Entidad de aplicación
-    │   ├── State.cs                           # Entidad de estado
-    │   └── City.cs                            # Entidad de ciudad
-    ├── DTOs/
-    │   ├── LoginDTO.cs                        # DTO de login
-    │   ├── UserDTO.cs                         # DTO de usuario
-    │   ├── TokenDTO.cs                        # DTO de token
-    │   ├── EventDTO.cs                        # DTO de evento
-    │   ├── EventApplicationDTO.cs             # DTO de aplicación
-    │   └── UpdateApplicationStatusDTO.cs      # DTO actualizar estado
-    ├── Enums/
-    │   ├── ApplicationStatus.cs               # Estados de aplicación
-    │   └── UserType.cs                        # Tipos de usuario
-    └── Responses/
-        └── ActionResponse.cs                  # Respuesta estandarizada
-```
-
----
-
-## 🧪 Testing
-
-### Ejecutar Tests
+Run these commands from the repository root:
 
 ```bash
-cd LogisticoWebAPI.Test
-dotnet test
+dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj
 ```
 
-### Cobertura de Tests
+For a focused workgroup run:
 
-El proyecto incluye tests para:
-- ✅ Repositorios
-- ✅ Units of Work
-- ✅ Controladores
-- ✅ Servicios
+```bash
+dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --filter "FullyQualifiedName~WorkGroup"
+```
 
----
+To match the Release build/analyzer settings used by CI:
 
-## 🤝 Contribuciones
+```bash
+dotnet build Logistico_WebAPI/Logistico_WebAPI.sln -c Release -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:AnalysisLevel=8.0 -p:CodeAnalysisTreatWarningsAsErrors=true
+dotnet test Logistico_WebAPI/Logistico_WebAPI.sln --no-build --no-restore -c Release
+```
 
-Las contribuciones son bienvenidas. Por favor:
+Coverage includes HTTP authorization, event assignment exclusivity, capacity boundaries, batch atomicity, rendered member-management and capacity forms, event-end restrictions, and migration metadata. InMemory tests validate business rules but **do not prove SQL Server locking or transaction behavior**; concurrency verification requires a separate isolated SQL Server database.
 
-1. Fork el proyecto
-2. Crea una rama para tu feature (`git checkout -b feature/AmazingFeature`)
-3. Commit tus cambios (`git commit -m 'Add some AmazingFeature'`)
-4. Push a la rama (`git push origin feature/AmazingFeature`)
-5. Abre un Pull Request
+## CI and delivery
 
-### Guía de Estilo
+The GitHub Actions workflow validates branch names and Conventional Commit-style PR titles, then builds with analyzers and runs tests. A successful push to `main` also packages backend/frontend outputs into a SHA-addressed artifact with a file manifest and receipt checks.
 
-- Usa nombres descriptivos en inglés para código
-- Comenta código complejo
-- Sigue las convenciones de C# y .NET
-- Escribe tests para nuevas funcionalidades
-- Actualiza la documentación
+Tag-triggered deployment is explicitly blocked until hosting is selected. A green build is not evidence of a production deployment or that a database migration has run in another environment.
 
----
+See [CI artifacts](Logistico_WebAPI/Docs/ci-artifacts.md) and [branching strategy](Logistico_WebAPI/Docs/branching-strategy.md). Use branches such as `feat/event-tools`, `fix/member-validation`, or `docs/readme-english`, keep tests and documentation with their behavior changes, and open a pull request. After a squash merge, start new work from updated `main` instead of reusing the old feature branch.
 
-## 📝 Licencia
+## Documentation
 
-Este proyecto es de código abierto y está disponible para uso educativo y comercial.
+- [Workgroup administration](Logistico_WebAPI/Docs/workgroup-administration.md)
+- [Workgroup members and capacity](Logistico_WebAPI/Docs/workgroup-members.md)
+- [Workgroup design](Logistico_WebAPI/Docs/workgroup-design.md)
+- [Workgroup deletion](Logistico_WebAPI/Docs/workgroup-deletion.md)
+- [Branching strategy](Logistico_WebAPI/Docs/branching-strategy.md)
+- [CI artifact contract](Logistico_WebAPI/Docs/ci-artifacts.md)
 
----
-
-## 👨‍💻 Autores
-
-- **Equipo de Desarrollo Logístico WebAPI**
-- GitHub: [@BuritiCrack](https://github.com/BuritiCrack)
-- Repositorio: [Logistica](https://github.com/BuritiCrack/Logistica)
-
----
-
-## 📧 Contacto
-
-Para preguntas o soporte:
-- 💬 GitHub Issues: [Crear Issue](https://github.com/BuritiCrack/Logistica/issues)
-- 📧 Email: [Contacto GitHub](https://github.com/BuritiCrack)
-
----
-
-## 🎓 Recursos de Aprendizaje
-
-### Documentación Oficial
-
-- [.NET Documentation](https://docs.microsoft.com/dotnet/)
-- [Blazor Documentation](https://docs.microsoft.com/aspnet/core/blazor/)
-- [Entity Framework Core](https://docs.microsoft.com/ef/core/)
-- [ASP.NET Core Identity](https://docs.microsoft.com/aspnet/core/security/authentication/identity)
-
-### Tutoriales Relacionados
-
-- [Building Web APIs with ASP.NET Core](https://docs.microsoft.com/aspnet/core/tutorials/first-web-api)
-- [Blazor WebAssembly Authentication](https://docs.microsoft.com/aspnet/core/blazor/security/webassembly/)
-- [Repository Pattern in .NET](https://docs.microsoft.com/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/infrastructure-persistence-layer-design)
-
----
-
-## 📊 Estadísticas del Proyecto
-
-- **Lenguaje Principal**: C#
-- **Framework**: .NET 8.0
-- **Arquitectura**: N-Capas con Repository/UnitOfWork
-- **Base de Datos**: SQL Server
-- **Frontend**: Blazor WebAssembly
-- **Autenticación**: JWT Bearer
-- **ORM**: Entity Framework Core
-
----
-
-## 🗺️ Roadmap
-
-### Versión Actual (1.0)
-- ✅ Sistema de autenticación completo
-- ✅ Gestión de eventos
-- ✅ Aplicaciones a eventos
-- ✅ Panel de administración
-- ✅ Gestión geográfica
-
-### Próximas Características (2.0)
-- 🔲 Notificaciones en tiempo real (SignalR)
-- 🔲 Reportes y estadísticas avanzadas
-- 🔲 Exportación de datos (Excel, PDF)
-- 🔲 Sistema de calificaciones y comentarios
-- 🔲 Integración con Google Maps
-- 🔲 App móvil (MAUI)
-
----
-
-<div align="center">
-
-**⭐ Si este proyecto te fue útil, considera darle una estrella en GitHub ⭐**
-
-Made with ❤️ by me🙃
-
-[![GitHub stars](https://img.shields.io/github/stars/BuritiCrack/Logistica?style=social)](https://github.com/BuritiCrack/Logistica)
-[![GitHub forks](https://img.shields.io/github/forks/BuritiCrack/Logistica?style=social)](https://github.com/BuritiCrack/Logistica/fork)
-
----
-
-**Última actualización**: Octubre 2025
-
-</div>
+Source and collaboration: [BuritiCrack/TalentStage](https://github.com/BuritiCrack/TalentStage) · [Issues](https://github.com/BuritiCrack/TalentStage/issues)
