@@ -1,6 +1,7 @@
 using CurrieTechnologies.Razor.SweetAlert2;
 using LogisticoWebAPI.Frontend.Repositories;
 using LogisticoWebAPI.Shared.Entities;
+using LogisticoWebAPI.Shared.DTOs;
 using LogisticoWebAPI.Shared.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
@@ -11,6 +12,8 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
     public partial class MyApplications
     {
         private List<EventUser>? Applications { get; set; }
+        private HashSet<int> AssignedTeamEventIds { get; set; } = [];
+        private string? TeamLookupError { get; set; }
 
         [Inject] private IRepository Repository { get; set; } = null!;
         [Inject] private SweetAlertService SweetAlertService { get; set; } = null!;
@@ -18,6 +21,25 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
         protected override async Task OnInitializedAsync()
         {
             await LoadApplicationsAsync();
+            await LoadTeamAssignmentsAsync();
+        }
+
+        private async Task LoadTeamAssignmentsAsync()
+        {
+            try
+            {
+                var response = await Repository.GetAsync<List<MyWorkGroupDTO>>("api/myworkgroups");
+                if (response.Error)
+                {
+                    TeamLookupError = "No se pudo consultar tu asignación de equipo. Tus postulaciones siguen disponibles.";
+                    return;
+                }
+                AssignedTeamEventIds = (response.Response ?? []).Select(group => group.EventId).ToHashSet();
+            }
+            catch (Exception error) when (error is HttpRequestException or OperationCanceledException)
+            {
+                TeamLookupError = "No se pudo consultar tu asignación de equipo. Tus postulaciones siguen disponibles.";
+            }
         }
 
         private async Task LoadApplicationsAsync()

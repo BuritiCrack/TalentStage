@@ -1,5 +1,10 @@
 @page "/myapplications"
 
+@if (!string.IsNullOrEmpty(TeamLookupError))
+{
+    <div class="alert alert-warning" role="alert">@TeamLookupError</div>
+}
+
 @if (Applications == null)
 {
     <Loading />
@@ -126,6 +131,11 @@ else
                                             </button>
                                         }
                                         
+                                        @if (AssignedTeamEventIds.Contains(application.EventId))
+                                        {
+                                            <a class="btn btn-outline-primary btn-sm" href="@($"/myteam/{application.EventId}")">Ver mi equipo</a>
+                                        }
+
                                         <a class="btn btn-info btn-sm" href="/events">
                                             <i class="fa fa-arrow-left"></i> Ver más eventos
                                         </a>

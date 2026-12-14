@@ -2,9 +2,17 @@
 
 Un evento puede tener varios grupos operativos y cada grupo conserva un único coordinador. Cada persona solo puede tener una asignación dentro del evento, como coordinador o integrante, nunca ambas. Esta regla sustituye la anterior autorización de pertenecer a varios grupos del mismo evento. Las asignaciones históricas no se eliminan automáticamente. Véase [Diseño](workgroup-design.md).
 
+## Consulta personal: Mi equipo
+
+Desde **Mis postulaciones → Ver mi equipo**, en la tarjeta del evento, se abre `/myteam/{EventId}`. El botón solo aparece cuando se confirma una asignación personal para ese evento; tener una postulación **Aceptada** no basta. Se consulta `GET /api/myworkgroups` una sola vez para todas las tarjetas, sin consultas por tarjeta. Mientras carga no se infiere ninguna asignación; si falla, se informa sin bloquear las postulaciones ni su cancelación.
+
+La vista autenticada consulta `GET /api/myworkgroups?eventId={EventId}` y muestra únicamente **nombre del evento, nombre del grupo y nombre del coordinador**, además del título y **Volver a Mis postulaciones** (`/myapplications`). No muestra integrantes, datos privados ni controles de edición o gestión, tampoco para Coordinator/Admin/SuperAdmin. No consulta la ruta de integrantes. Si hay varias asignaciones históricas devueltas para el evento, muestra todas, sin elegir arbitrariamente una. Sin asignación muestra un aviso informativo; ante un error muestra un aviso y conserva el retorno.
+
+La consulta sigue disponible después de terminar el evento y no concede permisos de edición. Reutiliza el alcance personal de la API: para un Coordinator persistido son sus grupos coordinados; para integrantes, sus membresías. No envía `userId` ni modifica roles, permisos o contratos. El acceso global **Mis grupos de trabajo** sigue reservado a Coordinator en la navegación y conserva sus enlaces de gestión existentes.
+
 ## Gestión
 
-El coordinador también puede acceder desde **Mis grupos de trabajo → Gestionar integrantes**. Cada grupo que coordina muestra el indicador **Sos coordinador** y un enlace a la pantalla de gestión existente. Si su rol persistido es Coordinator, solo se muestran los grupos que coordina, incluso cuando conserva membresías históricas en otros grupos. Se muestran todas sus coordinaciones, también al filtrar por evento; no se elige arbitrariamente el primer grupo. Los usuarios integrantes conservan su listado personal de membresías. **Mis postulaciones** conserva su funcionamiento sin nuevos accesos.
+El coordinador también puede acceder desde **Mis grupos de trabajo → Gestionar integrantes**. Cada grupo que coordina muestra el indicador **Sos coordinador** y un enlace a la pantalla de gestión existente. Si su rol persistido es Coordinator, solo se muestran los grupos que coordina, incluso cuando conserva membresías históricas en otros grupos. Se muestran todas sus coordinaciones, también al filtrar por evento; no se elige arbitrariamente el primer grupo. Los usuarios integrantes conservan su listado personal de membresías. **Mis postulaciones** conserva sus estados, cancelación y acceso a más eventos, y agrega la consulta personal descrita abajo.
 
 `GET /api/myworkgroups` conserva los datos públicos del grupo y agrega `canManageMembers` (por defecto `false`), calculado con la identidad y el rol persistidos: indica si la persona es el coordinador asignado. Es una indicación para mostrar el acceso, no una autorización; las rutas de integrantes mantienen sus comprobaciones del servidor.
 
