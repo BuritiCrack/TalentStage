@@ -1,14 +1,16 @@
 # Event Applications API Documentation
 
-## Descripción
-Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a eventos, incluyendo la capacidad de aplicar, cancelar, y que los administradores gestionen el estado de las aplicaciones.
+## Description
+These endpoints manage user applications to events, allowing users to apply and cancel and administrators to manage application status.
 
-## Endpoints Disponibles
+Spanish strings in the JSON examples are preserved literal API messages and sample values, not untranslated explanatory text.
 
-### 1. Aplicar a un Evento
+## Available Endpoints
+
+### 1. Apply to an Event
 **POST** `/api/EventApplications/apply`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Todos los usuarios autenticados
+- **Authentication required**: Yes
+- **Allowed roles**: All authenticated users
 
 **Request Body:**
 ```json
@@ -36,10 +38,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 }
 ```
 
-### 2. Cancelar Aplicación
+### 2. Cancel an Application
 **PUT** `/api/EventApplications/cancel/{eventId}`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Todos los usuarios autenticados (solo pueden cancelar sus propias aplicaciones)
+- **Authentication required**: Yes
+- **Allowed roles**: All authenticated users (they can only cancel their own applications)
 
 **Response (200):**
 ```json
@@ -57,10 +59,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 }
 ```
 
-### 3. Ver Mis Aplicaciones
+### 3. View My Applications
 **GET** `/api/EventApplications/my-applications`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Todos los usuarios autenticados
+- **Authentication required**: Yes
+- **Allowed roles**: All authenticated users
 
 **Response (200):**
 ```json
@@ -87,10 +89,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 ]
 ```
 
-### 4. Verificar si Aplicé a un Evento
+### 4. Check Whether I Applied to an Event
 **GET** `/api/EventApplications/check-application/{eventId}`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Todos los usuarios autenticados
+- **Authentication required**: Yes
+- **Allowed roles**: All authenticated users
 
 **Response (200):**
 ```json
@@ -101,10 +103,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 }
 ```
 
-### 5. Ver Aplicaciones de un Evento (Solo Admin)
+### 5. View Applications for an Event (Admin Only)
 **GET** `/api/EventApplications/event/{eventId}/applications`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Admin
+- **Authentication required**: Yes
+- **Allowed roles**: Admin
 
 **Response (200):**
 ```json
@@ -138,10 +140,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 ]
 ```
 
-### 6. Actualizar Estado de Aplicación (Solo Admin)
+### 6. Update Application Status (Admin Only)
 **PUT** `/api/EventApplications/update-status`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Admin
+- **Authentication required**: Yes
+- **Allowed roles**: Admin
 
 **Request Body:**
 ```json
@@ -171,10 +173,10 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 }
 ```
 
-### 7. Ver Detalles de una Aplicación
+### 7. View Application Details
 **GET** `/api/EventApplications/{applicationId}`
-- **Requiere autenticación**: Sí
-- **Roles permitidos**: Propietario de la aplicación o Admin
+- **Authentication required**: Yes
+- **Allowed roles**: Application owner or Admin
 
 **Response (200):**
 ```json
@@ -205,32 +207,32 @@ Este conjunto de endpoints permite gestionar las aplicaciones de usuarios a even
 }
 ```
 
-## Estados de Aplicación
+## Application Statuses
 
-- **Pending**: Estado inicial cuando un usuario aplica a un evento
-- **Accepted**: El administrador ha aceptado la aplicación
-- **Rejected**: El administrador ha rechazado la aplicación
-- **CancelledByUser**: El usuario ha cancelado su propia aplicación
+- **Pending**: Initial status when a user applies to an event
+- **Accepted**: The administrator has accepted the application
+- **Rejected**: The administrator has rejected the application
+- **CancelledByUser**: The user has cancelled their own application
 
-## Reglas de Negocio
+## Business Rules
 
-1. **Un usuario solo puede aplicar una vez por evento**
-2. **No se puede aplicar a eventos que ya han comenzado**
-3. **Los usuarios solo pueden cancelar sus propias aplicaciones**
-4. **Solo los administradores pueden cambiar estados a Accepted/Rejected**
-5. **Los administradores no pueden marcar una aplicación como "CancelledByUser"**
-6. **No se puede cambiar el estado de una aplicación ya cancelada por el usuario**
+1. **A user can only apply once per event**
+2. **Users cannot apply to events that have already started**
+3. **Users can only cancel their own applications**
+4. **Only administrators can change statuses to Accepted/Rejected**
+5. **Administrators cannot mark an application as "CancelledByUser"**
+6. **The status of an application already cancelled by the user cannot be changed**
 
-## Códigos de Error Comunes
+## Common Error Codes
 
-- **400**: Datos inválidos o reglas de negocio violadas
-- **401**: Usuario no autenticado
-- **403**: Usuario no autorizado para la acción
-- **404**: Aplicación o evento no encontrado
+- **400**: Invalid data or business rule violation
+- **401**: Unauthenticated user
+- **403**: User not authorized for the action
+- **404**: Application or event not found
 
-## Ejemplo de Flujo Completo
+## Complete Workflow Example
 
-1. **Usuario aplica a evento**: POST `/api/EventApplications/apply`
-2. **Admin revisa aplicaciones**: GET `/api/EventApplications/event/1/applications`
-3. **Admin acepta aplicación**: PUT `/api/EventApplications/update-status`
-4. **Usuario verifica estado**: GET `/api/EventApplications/my-applications`
+1. **User applies to an event**: POST `/api/EventApplications/apply`
+2. **Admin reviews applications**: GET `/api/EventApplications/event/1/applications`
+3. **Admin accepts an application**: PUT `/api/EventApplications/update-status`
+4. **User checks the status**: GET `/api/EventApplications/my-applications`
