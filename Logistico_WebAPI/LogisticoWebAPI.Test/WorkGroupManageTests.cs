@@ -34,6 +34,24 @@ public class WorkGroupManageTests
         Assert.AreEqual("api/workgroups/7/members", repository.RequestedUrl);
     }
 
+    [DataTestMethod]
+    [DataRow("Coordinator", "/workgroups/mine", false)]
+    [DataRow("Admin", "/events/workgroups/3", true)]
+    [DataRow("SuperAdmin", "/events/workgroups/3", true)]
+    public async Task ManageBackLinkRespectsRole(string role, string destination, bool eventLink)
+    {
+        var repository = new AdministrationUiRepository
+        {
+            Read = _ => new WorkGroupMembersDTO { Id = 7, EventId = 3, Name = "Equipo" }
+        };
+        await AdministrationUiHarness.WithAsync<WorkGroupManage>(repository, new() { ["GroupId"] = 7 }, (html, _) =>
+        {
+            StringAssert.Contains(html(), $"href=\"{destination}\"");
+            Assert.AreEqual(eventLink, html().Contains("/events/workgroups/"));
+            return Task.CompletedTask;
+        }, role);
+    }
+
     [TestMethod]
     public async Task EmptyEligibleListDoesNotOfferAnAddForm()
     {
@@ -53,8 +71,8 @@ public class WorkGroupManageTests
     }
 
     [DataTestMethod]
-    [DataRow("Coordinator", "owner", true, false)]
-    [DataRow("Coordinator", "other", false, true)]
+    [DataRow("Coordinator", "owner", false, false)]
+    [DataRow("Coordinator", "other", false, false)]
     [DataRow("Admin", "admin", true, true)]
     [DataRow("SuperAdmin", "admin", true, true)]
     [DataRow("User", "owner", false, false)]
@@ -71,19 +89,21 @@ public class WorkGroupManageTests
     [DataTestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task FailedCurrentUserLookupHidesManagementWithoutHidingListing(bool networkFailure)
+    public async Task FailedCurrentUserLookupHidesAdministrativeListing(bool networkFailure)
     {
         var repository = new IndexRepository(null, networkFailure);
         var html = await RenderIndexAsync(repository);
         Assert.IsFalse(html.Contains("/workgroups/manage/"));
-        StringAssert.Contains(html, "Equipo propio");
-        StringAssert.Contains(html, "Equipo ajeno");
+        Assert.IsFalse(html.Contains("Equipo propio"));
+        Assert.IsFalse(html.Contains("Equipo ajeno"));
+        Assert.IsFalse(html.Contains("Eliminar"));
+        Assert.IsFalse(html.Contains("/workgroups/create/"));
     }
 
     [TestMethod]
     public async Task IndexPreservesFilteredListingAndExistingNavigationAndActions()
     {
-        var repository = new IndexRepository(new CurrentUserDTO { UserId = "owner", UserType = "Coordinator" });
+        var repository = new IndexRepository(new CurrentUserDTO { UserId = "admin", UserType = "Admin" });
         var html = await RenderIndexAsync(repository, "Equipo");
         CollectionAssert.Contains(repository.Requests, "api/workgroups?page=1&Id=3&filter=Equipo");
         CollectionAssert.Contains(repository.Requests, "api/workgroups/totalPages?eventId=3&filter=Equipo");
@@ -144,6 +164,7 @@ public class WorkGroupManageTests
                 new() { Id = 7, EventId = 3, Name = "Equipo propio", CoordinatorId = "owner" },
                 new() { Id = 8, EventId = 3, Name = "Equipo ajeno", CoordinatorId = "other" }
             };
+            else if (url == "api/events/3/workgroups/unassigned") response = new WorkGroupAssignmentsDTO();
             else if (url == "/api/events/3") response = new Event { Name = "Evento de prueba" };
             else throw new NotSupportedException(url);
             return Task.FromResult(new HttpResponseWrapper<T>((T?)response, status != HttpStatusCode.OK, new HttpResponseMessage(status)));
@@ -163,8 +184,8 @@ public class WorkGroupManageTests
         var repository = new MemberRepository { Post = () => pending.Task };
         await WithManageAsync(repository, async (renderer, html, components) =>
         {
-            await components.Latest<InputSelect<string>>().ValueChanged.InvokeAsync("accepted");
-            var form = components.Latest<EditForm>();
+            await components.Latest<InputSelect<string[]>>().ValueChanged.InvokeAsync(["accepted"]);
+            var form = components.All<EditForm>().Last(f => f.Model is AddWorkGroupMembersDTO);
             var saving = form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
             StringAssert.Contains(html(), "Agregando...");
             StringAssert.Contains(html(), "disabled");
@@ -174,12 +195,13 @@ public class WorkGroupManageTests
             pending.SetResult(new(null, false, new HttpResponseMessage(HttpStatusCode.OK)));
             await saving;
             Assert.AreEqual(2, repository.Gets);
-            Assert.AreEqual("api/workgroups/7/members", repository.PostUrl);
-            Assert.AreEqual("accepted", repository.PostedUserId);
+            Assert.AreEqual("api/workgroups/7/members/batch", repository.PostUrl);
+            CollectionAssert.AreEqual(new[] { "accepted" }, repository.PostedUserIds!);
             StringAssert.Contains(html(), "Integrante agregado al grupo.");
             StringAssert.Contains(html(), "Miembro agregado");
             Assert.IsFalse(html().Contains("value=\"accepted\""));
-            Assert.AreEqual(string.Empty, ((AddWorkGroupMemberDTO)components.Latest<EditForm>().Model!).UserId);
+            Assert.AreEqual(0, ((AddWorkGroupMembersDTO)components.All<EditForm>()
+                .Last(f => f.Model is AddWorkGroupMembersDTO).Model!).UserIds.Length);
         });
     }
 
@@ -227,10 +249,174 @@ public class WorkGroupManageTests
         });
     }
 
+    [TestMethod]
+    public async Task MultiSelectionSubmitsOneBatchAndRefreshesAfterConfirmation()
+    {
+        var pending = new TaskCompletionSource<HttpResponseWrapper<object>>();
+        var repository = new MemberRepository { Post = () => pending.Task };
+        await WithManageAsync(repository, async (renderer, html, components) =>
+        {
+            StringAssert.Contains(html(), "multiple");
+            await components.Latest<InputSelect<string[]>>().ValueChanged.InvokeAsync(["accepted", "second"]);
+            var form = components.All<EditForm>().Single(f => f.Model is AddWorkGroupMembersDTO);
+            var saving = form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            Assert.AreEqual(1, repository.Posts);
+            Assert.AreEqual("api/workgroups/7/members/batch", repository.PostUrl);
+            CollectionAssert.AreEqual(new[] { "accepted", "second" }, repository.PostedUserIds!);
+            StringAssert.Contains(html(), "disabled");
+            await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            Assert.AreEqual(1, repository.Posts);
+            repository.Added = true;
+            pending.SetResult(new(null, false, new HttpResponseMessage(HttpStatusCode.OK)));
+            await saving;
+            Assert.AreEqual(2, repository.Gets);
+            StringAssert.Contains(html(), "Miembro agregado");
+            StringAssert.Contains(html(), "Segunda persona agregada");
+            Assert.AreEqual(0, ((AddWorkGroupMembersDTO)components.All<EditForm>()
+                .Last(f => f.Model is AddWorkGroupMembersDTO).Model!).UserIds.Length);
+        });
+    }
+
+    [TestMethod]
+    public async Task RejectedBatchRetainsSelectionAndShowsConflictWithoutRefreshing()
+    {
+        var repository = new MemberRepository
+        {
+            Post = () => Task.FromResult(new HttpResponseWrapper<object>(null, true,
+                new HttpResponseMessage(HttpStatusCode.Conflict)
+                { Content = new StringContent("Una o más personas ya no son elegibles para este grupo.") }))
+        };
+        await WithManageAsync(repository, async (renderer, html, components) =>
+        {
+            StringAssert.Contains(html(), "multiple");
+            await components.Latest<InputSelect<string[]>>().ValueChanged.InvokeAsync(["accepted", "second"]);
+            var form = components.All<EditForm>().Single(f => f.Model is AddWorkGroupMembersDTO);
+            await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            Assert.AreEqual(1, repository.Posts);
+            Assert.AreEqual(1, repository.Gets);
+            CollectionAssert.AreEqual(new[] { "accepted", "second" }, ((AddWorkGroupMembersDTO)form.Model!).UserIds);
+            StringAssert.Contains(html(), "Una o más personas ya no son elegibles para este grupo.");
+            Assert.IsFalse(repository.Added);
+            Assert.IsFalse(html().Contains("role=\"status\""));
+            Assert.IsFalse(html().Contains("disabled"));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(204)]
+    [DataRow(403)]
+    [DataRow(409)]
+    public async Task RemovalFormUsesMembershipRouteAndRefreshesOnlyOnSuccess(int status)
+    {
+        var repository = new MemberRepository { Added = true, DeleteStatus = (HttpStatusCode)status };
+        await WithManageAsync(repository, async (renderer, html, components) =>
+        {
+            StringAssert.Contains(html(), "Eliminar integrante");
+            var form = components.All<EditForm>().SingleOrDefault(f => f.Model is WorkGroupPersonDTO p && p.UserId == "accepted");
+            Assert.IsNotNull(form, "Each member must expose its actual removal form callback.");
+            await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            Assert.AreEqual("api/workgroups/7/members/accepted", repository.DeleteUrl);
+            Assert.AreEqual(1, repository.Deletes);
+            Assert.AreEqual(status == 204 ? 2 : 1, repository.Gets);
+            Assert.AreEqual(status != 204, repository.Added);
+            if (status == 204)
+            {
+                Assert.IsFalse(html().Contains("Miembro agregado"));
+                StringAssert.Contains(html(), "Segunda persona agregada");
+                StringAssert.Contains(html(), "value=\"accepted\"");
+            }
+            else
+            {
+                StringAssert.Contains(html(), status == 403 ? "Acceso prohibido" : "No se pudo eliminar.");
+                Assert.IsFalse(html().Contains("role=\"status\""));
+                if (status == 403) Assert.IsFalse(html().Contains("<select"));
+                else StringAssert.Contains(html(), "Miembro agregado");
+            }
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("Admin")]
+    [DataRow("SuperAdmin")]
+    [DataRow("Coordinator")]
+    public async Task EndedGroupRetainsHistoryAndBackLinkWithoutMutationForms(string role)
+    {
+        var group = System.Text.Json.JsonSerializer.Deserialize<WorkGroupMembersDTO>("""
+            {"Id":7,"EventId":3,"Name":"Equipo","IsReadOnly":true,
+             "Members":[{"UserId":"member","FullName":"Miembro histórico"}],
+             "EligibleMembers":[{"UserId":"next","FullName":"Candidato"}]}
+            """);
+        var repository = new AdministrationUiRepository { Read = _ => group };
+        await AdministrationUiHarness.WithAsync<WorkGroupManage>(repository, new() { ["GroupId"] = 7 }, (html, _) =>
+        {
+            StringAssert.Contains(html(), "Miembro histórico");
+            StringAssert.Contains(html(), "El evento ya terminó. No se pueden modificar los integrantes del grupo.");
+            StringAssert.Contains(html(), role == "Coordinator" ? "/workgroups/mine" : "/events/workgroups/3");
+            Assert.IsFalse(html().Contains("<form"));
+            Assert.IsFalse(html().Contains("<select"));
+            Assert.IsFalse(html().Contains("Eliminar integrante"));
+            return Task.CompletedTask;
+        }, role);
+    }
+
+    [TestMethod]
+    public async Task StaleRenderedCallbacksDoNotWriteAfterLocalEnd()
+    {
+        var repository = new MemberRepository { Added = true,
+            Post = () => Task.FromResult(new HttpResponseWrapper<object>(null, false, new HttpResponseMessage(HttpStatusCode.OK))) };
+        await WithManageAsync(repository, async (_, html, components) =>
+        {
+            var add = components.All<EditForm>().Single(f => f.Model is AddWorkGroupMembersDTO);
+            var remove = components.All<EditForm>().Single(f => f.Model is WorkGroupPersonDTO p && p.UserId == "accepted");
+            // Advance the DTO's cutoff after rendering, without sleeps or invoking private methods.
+            repository.LastGroup!.EventEndDate = new DateTime(2000, 1, 1);
+            await add.OnValidSubmit.InvokeAsync(new EditContext(add.Model!));
+            await remove.OnValidSubmit.InvokeAsync(new EditContext(remove.Model!));
+            Assert.AreEqual(0, repository.Posts);
+            Assert.AreEqual(0, repository.Deletes);
+            StringAssert.Contains(html(), "El evento ya terminó.");
+            StringAssert.Contains(html(), "Miembro agregado");
+            Assert.IsFalse(html().Contains("<form"));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task ServerEndRejectionRefreshesReadOnlyHistoryWithoutSuccess(bool remove)
+    {
+        var repository = new MemberRepository { Added = true, DeleteStatus = HttpStatusCode.Conflict,
+            DeleteMessage = "El evento ya terminó. No se pueden modificar los integrantes del grupo." };
+        repository.Post = () =>
+        {
+            repository.Ended = true;
+            return Task.FromResult(new HttpResponseWrapper<object>(null, true,
+                new HttpResponseMessage(HttpStatusCode.Conflict) { Content = new StringContent(
+                    "El evento ya terminó. No se pueden modificar los integrantes del grupo.") }));
+        };
+        await WithManageAsync(repository, async (_, html, components) =>
+        {
+            if (remove)
+            {
+                repository.Ended = true;
+                var form = components.All<EditForm>().Single(f => f.Model is WorkGroupPersonDTO p && p.UserId == "accepted");
+                await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
+            }
+            else await SubmitAsync(components);
+            Assert.AreEqual(remove ? 0 : 1, repository.Posts);
+            Assert.AreEqual(remove ? 1 : 0, repository.Deletes);
+            Assert.AreEqual(2, repository.Gets);
+            StringAssert.Contains(html(), "El evento ya terminó.");
+            StringAssert.Contains(html(), "Miembro agregado");
+            Assert.IsFalse(html().Contains("<form"));
+            Assert.IsFalse(html().Contains("role=\"status\""));
+        });
+    }
+
     private static async Task SubmitAsync(CapturingActivator components)
     {
-        await components.Latest<InputSelect<string>>().ValueChanged.InvokeAsync("accepted");
-        var form = components.Latest<EditForm>();
+        await components.Latest<InputSelect<string[]>>().ValueChanged.InvokeAsync(["accepted"]);
+        var form = components.All<EditForm>().Last(f => f.Model is AddWorkGroupMembersDTO);
         await form.OnValidSubmit.InvokeAsync(new EditContext(form.Model!));
     }
 
@@ -246,7 +432,7 @@ public class WorkGroupManageTests
         {
             var root = await renderer.RenderComponentAsync<WorkGroupManage>(ParameterView.FromDictionary(
                 new Dictionary<string, object?> { ["GroupId"] = 7 }));
-            await assert(renderer, root.ToHtmlString, components);
+            await assert(renderer, () => WebUtility.HtmlDecode(root.ToHtmlString()), components);
         });
     }
 
@@ -260,6 +446,7 @@ public class WorkGroupManageTests
             return component;
         }
         public T Latest<T>() where T : IComponent => instances.OfType<T>().Last();
+        public IEnumerable<T> All<T>() where T : IComponent => instances.OfType<T>();
     }
 
     private sealed class MemberRepository : IRepository
@@ -269,31 +456,51 @@ public class WorkGroupManageTests
         public bool Added { get; set; }
         public string? PostUrl { get; private set; }
         public string? PostedUserId { get; private set; }
-        public Func<Task<HttpResponseWrapper<object>>> Post { get; init; } = null!;
+        public string[]? PostedUserIds { get; private set; }
+        public int Deletes { get; private set; }
+        public string? DeleteUrl { get; private set; }
+        public HttpStatusCode DeleteStatus { get; init; } = HttpStatusCode.NoContent;
+        public string DeleteMessage { get; init; } = "No se pudo eliminar.";
+        public Func<Task<HttpResponseWrapper<object>>> Post { get; set; } = null!;
+        public WorkGroupMembersDTO? LastGroup { get; private set; }
+        public bool Ended { get; set; }
         public Task<HttpResponseWrapper<T>> GetAsync<T>(string url)
         {
             Gets++;
             var group = new WorkGroupMembersDTO
             {
                 Id = 7, EventId = 3, Name = "Equipo",
-                Members = Added ? [new() { UserId = "accepted", FullName = "Miembro agregado" }] : [],
+                Members = Added ? [new() { UserId = "accepted", FullName = "Miembro agregado" },
+                    new() { UserId = "second", FullName = "Segunda persona agregada" }]
+                    : Deletes > 0 ? [new() { UserId = "second", FullName = "Segunda persona agregada" }] : [],
                 EligibleMembers = Added ? [new() { UserId = "next", FullName = "Siguiente persona" }]
-                    : [new() { UserId = "accepted", FullName = "Persona aceptada" }]
+                    : [new() { UserId = "accepted", FullName = "Persona aceptada" },
+                        new() { UserId = "second", FullName = "Segunda persona" }]
             };
+            LastGroup = group;
+            group.IsReadOnly = Ended;
             return Task.FromResult(new HttpResponseWrapper<T>((T)(object)group, false, new HttpResponseMessage(HttpStatusCode.OK)));
         }
         public Task<HttpResponseWrapper<object>> PostAsync<T>(string url, T model)
         {
             Posts++;
             PostUrl = url;
-            PostedUserId = ((AddWorkGroupMemberDTO)(object)model!).UserId;
+            if (model is AddWorkGroupMemberDTO single) PostedUserId = single.UserId;
+            if (model is AddWorkGroupMembersDTO batch) PostedUserIds = batch.UserIds.ToArray();
             return Post();
         }
         public Task<HttpResponseWrapper<object>> GetAsync(string url) => throw new NotSupportedException();
         public Task<HttpResponseWrapper<R>> PostAsync<T, R>(string url, T model) => throw new NotSupportedException();
         public Task<HttpResponseWrapper<object>> PutAsync<T>(string url, T model) => throw new NotSupportedException();
         public Task<HttpResponseWrapper<R>> PutAsync<T, R>(string url, T model) => throw new NotSupportedException();
-        public Task<HttpResponseWrapper<object>> DeleteAsync<T>(string url) => throw new NotSupportedException();
+        public Task<HttpResponseWrapper<object>> DeleteAsync<T>(string url)
+        {
+            Deletes++;
+            DeleteUrl = url;
+            if (DeleteStatus == HttpStatusCode.NoContent) Added = false;
+            return Task.FromResult(new HttpResponseWrapper<object>(null, DeleteStatus != HttpStatusCode.NoContent,
+                new HttpResponseMessage(DeleteStatus) { Content = new StringContent(DeleteMessage) }));
+        }
     }
 
     private static async Task<string> RenderAsync(IRepository repository)
@@ -303,8 +510,12 @@ public class WorkGroupManageTests
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            var result = await renderer.RenderComponentAsync<WorkGroupManage>(
-                ParameterView.FromDictionary(new Dictionary<string, object?> { ["GroupId"] = 7 }));
+            var result = await renderer.RenderComponentAsync<AdministrationAuthenticatedHost>(
+                ParameterView.FromDictionary(new Dictionary<string, object?>
+                {
+                    ["ComponentType"] = typeof(WorkGroupManage), ["Role"] = "Admin",
+                    ["Parameters"] = new Dictionary<string, object?> { ["GroupId"] = 7 }
+                }));
             return result.ToHtmlString();
         });
     }

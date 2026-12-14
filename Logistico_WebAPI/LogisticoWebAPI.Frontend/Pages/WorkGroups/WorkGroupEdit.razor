@@ -1,0 +1,64 @@
+@page "/workgroups/edit/{GroupId:int}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,SuperAdmin")]
+
+<h3>Editar Grupo de Trabajo</h3>
+@if (IsLoading)
+{
+    <p role="status">Cargando grupo de trabajo...</p>
+}
+else
+{
+    @if (!string.IsNullOrEmpty(Error))
+    {
+        <div class="alert alert-danger" role="alert">@Error</div>
+    }
+    @if (!string.IsNullOrEmpty(Success))
+    {
+        <div class="alert alert-success" role="status">@Success</div>
+    }
+    @if (Model is not null && CanEdit && !Uncertain)
+    {
+        <EditForm Model="Model" OnValidSubmit="SaveAsync">
+            <DataAnnotationsValidator />
+            @CapacityValidation
+            <ValidationSummary />
+            <div class="card">
+                <div class="card-header">@Model.Name</div>
+                <div class="card-body">
+                    <fieldset disabled="@IsSaving">
+                        <div class="mb-3">
+                            <label class="form-label" for="group-name">Nombre del Grupo de Trabajo:</label>
+                            <InputText id="group-name" class="form-control" @bind-Value="Model.Name" maxlength="50" />
+                            <ValidationMessage For="@(() => Model.Name)" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="group-capacity">Cupo máximo de integrantes:</label>
+                            <InputNumber id="group-capacity" class="form-control" @bind-Value="Model.Capacity" min="1" step="1" />
+                            <ValidationMessage For="@(() => Model.Capacity)" />
+                            <p>Ocupados: @Model.MembersCount · @(Model.Capacity is null ? "Sin cupo definido" : $"Cupo máximo: {Model.Capacity}")</p>
+                            <div class="form-text">No puede ser inferior a los integrantes actuales. Vacío conserva el cupo anterior; el coordinador no ocupa cupo.</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="group-coordinator">Coordinador del Grupo:</label>
+                            <InputSelect id="group-coordinator" class="form-select" @bind-Value="Model.CoordinatorId">
+                                <option value="">-- Seleccione un coordinador --</option>
+                                @foreach (var coordinator in Model.Coordinators)
+                                {
+                                    <option value="@coordinator.UserId">@coordinator.FullName</option>
+                                }
+                            </InputSelect>
+                            @if (Model.Coordinators.Count == 0)
+                            {
+                                <p class="text-muted">No hay coordinadores aprobados en este evento.</p>
+                            }
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fa fa-save"></i> @(IsSaving ? "Actualizando..." : "Actualizar Grupo de Trabajo")
+                        </button>
+                    </fieldset>
+                </div>
+            </div>
+        </EditForm>
+    }
+    <a class="btn btn-secondary mt-3" href="@(Model is null ? "/events" : $"/events/workgroups/{Model.EventId}")">Volver</a>
+}

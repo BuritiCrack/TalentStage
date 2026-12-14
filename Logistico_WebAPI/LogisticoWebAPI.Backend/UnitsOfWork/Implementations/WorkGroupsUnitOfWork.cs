@@ -16,6 +16,15 @@ namespace LogisticoWebAPI.Backend.UnitsOfWork.Implementations
             _workGroupsRepository = workGroupsRepository;
         }
 
+        public Task<bool> IsAdministratorAsync(string? email)
+            => _workGroupsRepository.IsAdministratorAsync(email);
+
+        public Task<ActionResponse<WorkGroupAdministrationDTO>> GetAdministrationAsync(int id)
+            => _workGroupsRepository.GetAdministrationAsync(id);
+
+        public Task<ActionResponse<WorkGroup>> AdministerAsync(int id, WorkGroupAdministrationDTO request)
+            => _workGroupsRepository.AdministerAsync(id, request);
+
         public async Task<ActionResponse<WorkGroup>> AddAsync(WorkGroupDTO workGroupDTO)
             => await _workGroupsRepository.AddAsync(workGroupDTO);
 

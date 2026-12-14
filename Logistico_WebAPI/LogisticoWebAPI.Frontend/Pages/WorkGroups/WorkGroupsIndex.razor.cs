@@ -8,7 +8,7 @@ using System.Net;
 
 namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 {
-    [Authorize(Roles = "Admin,SuperAdmin,Coordinator")]
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public partial class WorkGroupsIndex
     {
         private int CurrentPage = 1;
@@ -18,6 +18,47 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         public List<WorkGroupMember> Members { get; set; } = [];
         private string EventName { get; set; } = string.Empty;
         private CurrentUserDTO? CurrentUser;
+        private bool IsAuthorizationPending = true;
+        private WorkGroupAssignmentsDTO? Assignments;
+        private bool AssignmentsLoading = true;
+        private string? AssignmentsError;
+        private bool ShowUnassigned;
+
+        private void ToggleUnassigned() => ShowUnassigned = !ShowUnassigned;
+
+        private async Task LoadAssignmentsAsync()
+        {
+            AssignmentsLoading = true;
+            Assignments = null;
+            AssignmentsError = null;
+            ShowUnassigned = false;
+            StateHasChanged();
+            try
+            {
+                var response = await Repository.GetAsync<WorkGroupAssignmentsDTO>($"api/events/{EventId}/workgroups/unassigned");
+                if (response.Error || response.Response is null)
+                    AssignmentsError = response.HttpResponseMessage.StatusCode == HttpStatusCode.NotFound
+                        ? "Evento no encontrado." : "No se pudo cargar el resumen de personas sin grupo.";
+                else Assignments = response.Response;
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+            {
+                AssignmentsError = "No se pudo cargar el resumen de personas sin grupo.";
+            }
+            finally
+            {
+                AssignmentsLoading = false;
+            }
+        }
+
+        private static string RoleLabel(LogisticoWebAPI.Shared.Enums.UserType role) => role switch
+        {
+            LogisticoWebAPI.Shared.Enums.UserType.SuperAdmin => "Administrador Principal",
+            LogisticoWebAPI.Shared.Enums.UserType.Admin => "Administrador",
+            LogisticoWebAPI.Shared.Enums.UserType.Coordinator => "Coordinador",
+            LogisticoWebAPI.Shared.Enums.UserType.User => "Usuario",
+            _ => "Rol desconocido"
+        };
         [Inject] public IRepository Repository { get; set; } = null!;
         [Inject] private NavigationManager NavigationManager { get; set; } = null!;
         [Inject] private SweetAlertService SweetAlertService { get; set; } = null!;
@@ -28,18 +69,18 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         protected override async Task OnInitializedAsync()
         {
             await LoadCurrentUserAsync();
+            if (!IsAdministrator) return;
             await LoadAsync();
             await LoadEventInfoAsycn();
-            //await LoadMembersASync();
+            await LoadAssignmentsAsync();
         }
 
-        private bool CanManage(WorkGroup group) => CurrentUser is not null &&
-            (CurrentUser.UserType is "Admin" or "SuperAdmin" ||
-             (CurrentUser.UserType == "Coordinator" && !string.IsNullOrEmpty(CurrentUser.UserId) &&
-              CurrentUser.UserId == group.CoordinatorId));
+        private bool IsAdministrator => CurrentUser?.UserType is "Admin" or "SuperAdmin";
+        private bool CanManage(WorkGroup group) => IsAdministrator;
 
         private async Task LoadCurrentUserAsync()
         {
+            IsAuthorizationPending = true;
             CurrentUser = null;
             try
             {
@@ -48,7 +89,11 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
             }
             catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
             {
-                // Keep the listing available, but never infer membership permissions on lookup failure.
+                // Fail closed: administrative controls require a successful current-user lookup.
+            }
+            finally
+            {
+                IsAuthorizationPending = false;
             }
         }
 
@@ -74,6 +119,7 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         private async Task LoadAsync(int page = 1)
         {
+            if (!IsAdministrator) return;
             if (!string.IsNullOrWhiteSpace(Page))
             {
                 page = Convert.ToInt32(Page);
@@ -133,13 +179,14 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 
         private async Task DeleteAsync(WorkGroup workGroup)
         {
+            if (!IsAdministrator) return;
             var result = await SweetAlertService.FireAsync(new SweetAlertOptions
             {
-                Title = "¿Estás seguro?",
-                Text = $"¿Deseas eliminar el grupo de trabajo '{workGroup.Name}'?",
+                Title = "Â¿EstÃ¡s seguro?",
+                Text = $"Â¿Deseas eliminar el grupo de trabajo '{workGroup.Name}'?",
                 Icon = SweetAlertIcon.Warning,
                 ShowCancelButton = true,
-                ConfirmButtonText = "Sí, eliminar",
+                ConfirmButtonText = "SÃ­, eliminar",
                 CancelButtonText = "Cancelar"
             });
 
@@ -160,20 +207,21 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
                 {
                     var message = await responseHttp.GetErrorMessageAsync();
                     await SweetAlertService.FireAsync("Error", message, SweetAlertIcon.Error);
-                    return;
                 }
-
-                await LoadAsync(CurrentPage);
-                var toast = SweetAlertService.Mixin(new SweetAlertOptions
-                {
-                    Icon = SweetAlertIcon.Success,
-                    Toast = true,
-                    Position = SweetAlertPosition.TopEnd,
-                    ShowConfirmButton = false,
-                    Timer = 3000
-                });
-                await toast.FireAsync(message: "Registro borrado con éxito");
+                return;
             }
+
+            await LoadAsync(CurrentPage);
+            await LoadAssignmentsAsync();
+            var toast = SweetAlertService.Mixin(new SweetAlertOptions
+            {
+                Icon = SweetAlertIcon.Success,
+                Toast = true,
+                Position = SweetAlertPosition.TopEnd,
+                ShowConfirmButton = false,
+                Timer = 3000
+            });
+            await toast.FireAsync(message: "Grupo de trabajo eliminado.");
         }
 
         private async Task LoadEventInfoAsycn()

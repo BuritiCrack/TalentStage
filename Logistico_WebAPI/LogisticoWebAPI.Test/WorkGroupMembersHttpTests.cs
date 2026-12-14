@@ -22,6 +22,95 @@ namespace LogisticoWebAPI.Test;
 
 public partial class WorkGroupMembersTests
 {
+    [DataTestMethod]
+    [DataRow("GET")]
+    [DataRow("POST")]
+    [DataRow("batch")]
+    [DataRow("GET-member")]
+    [DataRow("POST-member")]
+    [DataRow("batch-member")]
+    public async Task AssignedPersonIsExcludedAndRejectedWithoutPartialWrites(string operation)
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        // The accepted owner coordinates ONLY group 1; another assignment would mask the defect.
+        (await fixture.Context.WorkGroups.FindAsync(2))!.CoordinatorId = "other";
+        fixture.Context.EventUsers.Add(new LogisticoWebAPI.Shared.Entities.EventUser
+        {
+            EventId = 1, UserId = "owner", Status = LogisticoWebAPI.Shared.Enums.ApplicationStatus.Accepted
+        });
+        var candidate = operation.EndsWith("-member") ? "accepted" : "owner";
+        if (candidate == "accepted")
+        {
+            fixture.Context.WorkGroupMembers.Add(new LogisticoWebAPI.Shared.Entities.WorkGroupMember
+                { WorkGroupId = 2, UserId = "accepted" });
+            fixture.Context.EventUsers.Add(new LogisticoWebAPI.Shared.Entities.EventUser
+                { EventId = 1, UserId = "unregistered", Status = LogisticoWebAPI.Shared.Enums.ApplicationStatus.Accepted });
+            operation = operation.Replace("-member", "");
+        }
+        await fixture.Context.SaveChangesAsync();
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N")));
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing", Args = [] });
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddSingleton(fixture.Context);
+        builder.Services.AddControllers().AddApplicationPart(typeof(WorkGroupMembersController).Assembly);
+        builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true, ValidIssuer = "workgroup-test",
+                ValidateAudience = true, ValidAudience = "workgroup-test",
+                ValidateLifetime = true, ValidateIssuerSigningKey = true, IssuerSigningKey = key
+            };
+        });
+        builder.Services.AddAuthorization();
+        await using var app = builder.Build();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapControllers();
+        await app.StartAsync();
+        using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+        var token = new JwtSecurityToken("workgroup-test", "workgroup-test",
+            [new Claim(ClaimTypes.Name, "admin@example.test")], expires: DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+        const string route = "/api/workgroups/1/members";
+
+        async Task<WorkGroupMembersDTO> ReadGroupAsync(int id)
+        {
+            using var response = await client.GetAsync($"/api/workgroups/{id}/members");
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.ReadFromJsonAsync<WorkGroupMembersDTO>())!;
+        }
+        async Task<string> SnapshotAsync()
+            => JsonSerializer.Serialize(new[] { await ReadGroupAsync(1), await ReadGroupAsync(2) });
+
+        var group = await ReadGroupAsync(1);
+        Assert.AreEqual("owner", group.CoordinatorId);
+        Assert.AreEqual("other", (await ReadGroupAsync(2)).CoordinatorId);
+        Assert.AreEqual(0, group.Members.Count);
+        if (candidate != "accepted") Assert.IsTrue(group.EligibleMembers.Any(p => p.UserId == "accepted"));
+        var before = await SnapshotAsync();
+        if (operation == "GET")
+        {
+            CollectionAssert.AreEqual(candidate == "accepted" ? new[] { "unregistered" } : new[] { "accepted" },
+                group.EligibleMembers.Select(p => p.UserId).ToArray());
+        }
+        else
+        {
+            using var rejected = operation == "POST"
+                ? await client.PostAsJsonAsync(route, new { userId = candidate })
+                : await client.PostAsJsonAsync(route + "/batch", new { userIds = new[] { candidate == "accepted" ? "unregistered" : "accepted", candidate } });
+            Assert.AreEqual(operation == "POST" ? HttpStatusCode.BadRequest : HttpStatusCode.Conflict, rejected.StatusCode);
+            Assert.AreEqual(operation == "POST"
+                ? "Solo se pueden agregar personas aceptadas en este evento."
+                : "Una o más personas ya no son elegibles para este grupo.", await rejected.Content.ReadAsStringAsync());
+        }
+        Assert.AreEqual(before, await SnapshotAsync());
+        await app.StopAsync();
+    }
+
     [TestMethod]
     public async Task HttpEndpointsEnforceJwtOwnershipEligibilityAndRejectGraphs()
     {
@@ -115,6 +204,33 @@ public partial class WorkGroupMembersTests
         var json = await read.Content.ReadAsStringAsync();
         foreach (var privateField in new[] { "passwordHash", "securityStamp", "accountNumber", "email", "document" })
             Assert.IsFalse(json.Contains(privateField, StringComparison.OrdinalIgnoreCase), privateField);
+        // Additive routes must pass through JWT authentication and database actor guards too.
+        before = await PublicStateAsync(fixture);
+        client.DefaultRequestHeaders.Authorization = null;
+        Assert.AreEqual(HttpStatusCode.Unauthorized,
+            (await client.PostAsJsonAsync(route + "/batch", new { userIds = new[] { "accepted" } })).StatusCode);
+        Assert.AreEqual(HttpStatusCode.Unauthorized, (await client.DeleteAsync(route + "/accepted")).StatusCode);
+        SignIn("other");
+        Assert.AreEqual(HttpStatusCode.Forbidden,
+            (await client.PostAsJsonAsync(route + "/batch", new { userIds = new[] { "accepted" } })).StatusCode);
+        Assert.AreEqual(HttpStatusCode.Forbidden, (await client.DeleteAsync(route + "/accepted")).StatusCode);
+        Assert.AreEqual(before, await PublicStateAsync(fixture));
+        SignIn("owner");
+        var emptyBatch = await client.PostAsJsonAsync(route + "/batch", new { userIds = Array.Empty<string>() });
+        Assert.AreEqual(HttpStatusCode.BadRequest, emptyBatch.StatusCode);
+        Assert.IsTrue((await emptyBatch.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("UserIds", out _));
+        var conflictBatch = await client.PostAsJsonAsync(route + "/batch", new { userIds = new[] { "accepted", "pending" } });
+        Assert.AreEqual(HttpStatusCode.Conflict, conflictBatch.StatusCode);
+        Assert.AreEqual("Una o más personas ya no son elegibles para este grupo.", await conflictBatch.Content.ReadAsStringAsync());
+        Assert.AreEqual(before, await PublicStateAsync(fixture));
+        var removed = await client.DeleteAsync(route + "/accepted");
+        Assert.AreEqual(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.AreEqual(string.Empty, await removed.Content.ReadAsStringAsync());
+        Assert.AreEqual(0, (await fixture.ReadAsync()).Members.Count);
+        var batch = await client.PostAsJsonAsync(route + "/batch", new { userIds = new[] { "accepted" } });
+        Assert.AreEqual(HttpStatusCode.OK, batch.StatusCode);
+        Assert.AreEqual("accepted", (await batch.Content.ReadFromJsonAsync<List<WorkGroupPersonDTO>>())!.Single().UserId);
+        Assert.AreEqual("accepted Person", (await fixture.ReadAsync()).Members.Single().FullName);
         await app.StopAsync();
     }
 }

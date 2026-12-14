@@ -28,6 +28,11 @@ else
             <div class="card-body">
                 <h4>@Group.Name</h4>
                 <p><strong>Coordinador:</strong> @Group.CoordinatorName</p>
+                <p>Ocupados: @Group.Members.Count · @(Group.Capacity is null ? "Sin cupo definido" : $"Cupo máximo: {Group.Capacity}")</p>
+                @if (Group.Capacity is { } capacity)
+                {
+                    <p>@(Group.Members.Count > capacity ? $"Exceso histórico: {Group.Members.Count - capacity}" : Group.Members.Count == capacity ? "Cupo completo" : $"Faltan: {capacity - Group.Members.Count}")</p>
+                }
                 <h5>Integrantes (@Group.Members.Count)</h5>
                 @if (Group.Members.Count == 0)
                 {
@@ -38,13 +43,30 @@ else
                     <ul class="list-group">
                         @foreach (var person in Group.Members)
                         {
-                            <li class="list-group-item" @key="person.UserId">@person.FullName</li>
+                            <li class="list-group-item d-flex justify-content-between align-items-center" @key="person.UserId">
+                                <span>@person.FullName</span>
+                                @if (!IsReadOnly)
+                                {
+                                    <EditForm Model="person" OnValidSubmit="@(() => RemoveAsync(person.UserId))">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm" disabled="@IsSaving"
+                                                aria-label="@($"Eliminar integrante {person.FullName}")">Eliminar integrante</button>
+                                    </EditForm>
+                                }
+                            </li>
                         }
                     </ul>
                 }
             </div>
         </div>
-        @if (Group.EligibleMembers.Count == 0)
+        @if (IsReadOnly)
+        {
+            <div class="alert alert-info" role="note">@Ended</div>
+        }
+        else if (IsFull)
+        {
+            <div class="alert alert-info">No hay cupo disponible para nuevas incorporaciones.</div>
+        }
+        else if (Group.EligibleMembers.Count == 0)
         {
             <div class="alert alert-info">No hay personas aceptadas disponibles para agregar en este evento.</div>
         }
@@ -53,25 +75,35 @@ else
             <EditForm Model="NewMember" OnValidSubmit="AddAsync">
                 <DataAnnotationsValidator />
                 <div class="mb-3">
-                    <label for="workgroup-member" class="form-label">Persona aceptada en este evento</label>
-                    <InputSelect id="workgroup-member" class="form-select" @bind-Value="NewMember.UserId" disabled="@IsSaving">
-                        <option value="">-- Seleccione una persona --</option>
+                    <label for="workgroup-member" class="form-label">Personas aceptadas en este evento</label>
+                    <InputSelect id="workgroup-member" class="form-select" @bind-Value="NewMember.UserIds" multiple disabled="@IsSaving"
+                                 aria-describedby="workgroup-member-help">
                         @foreach (var person in Group.EligibleMembers)
                         {
                             <option value="@person.UserId">@person.FullName</option>
                         }
                     </InputSelect>
-                    <ValidationMessage For="@(() => NewMember.UserId)" />
+                    <div id="workgroup-member-help" class="form-text">Seleccione una o varias personas. Use Ctrl o Cmd para ampliar la selección.</div>
+                    <ValidationMessage For="@(() => NewMember.UserIds)" />
                 </div>
                 <button type="submit" class="btn btn-primary mb-3" disabled="@IsSaving">
                     @(IsSaving ? "Agregando..." : "Agregar integrante")
                 </button>
             </EditForm>
         }
-        <a class="btn btn-secondary" href="/events/workgroups/@Group.EventId">Volver a grupos del evento</a>
+        @if (IsAdministrator)
+        {
+            <a class="btn btn-secondary" href="/events/workgroups/@Group.EventId">Volver a grupos del evento</a>
+        }
+        else
+        {
+            <a class="btn btn-secondary" href="/workgroups/mine">Volver a mis grupos de trabajo</a>
+        }
     }
     else
     {
-        <a class="btn btn-secondary" href="/events">Volver a eventos</a>
+        <a class="btn btn-secondary" href="@(IsAdministrator ? "/events" : "/workgroups/mine")">
+            @(IsAdministrator ? "Volver a eventos" : "Volver a mis grupos de trabajo")
+        </a>
     }
 }
