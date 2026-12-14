@@ -50,7 +50,7 @@ public partial class WorkGroupMembersTests
         }
         else if (operation == "create")
         {
-            var create = await groups.PostAsync(new WorkGroupDTO { Name = "Blocked", EventId = 1, CoordinatorId = candidate });
+            var create = await groups.PostAsync(new WorkGroupDTO { Name = "Blocked", EventId = 1, CoordinatorId = candidate, Capacity = 10 });
             Assert.IsInstanceOfType<BadRequestObjectResult>(create);
             Assert.AreEqual("La persona ya tiene una asignación en este evento.", ((BadRequestObjectResult)create).Value);
         }
@@ -76,7 +76,7 @@ public partial class WorkGroupMembersTests
         var candidates = (IEnumerable<User>)((OkObjectResult)await groups.GetEventCoordinatorsAsync(1)).Value!;
         Assert.IsTrue(candidates.Any(p => p.Id == "other"));
         Assert.IsInstanceOfType<OkObjectResult>(await groups.PostAsync(new WorkGroupDTO
-            { Name = "New area", EventId = 1, CoordinatorId = "other" }));
+            { Name = "New area", EventId = 1, CoordinatorId = "other", Capacity = 10 }));
         var before = await PublicStateAsync(fixture);
         var admin = AdministrationController(fixture);
         var model = (WorkGroupAdministrationDTO)((OkObjectResult)await admin.GetAsync(1)).Value!;

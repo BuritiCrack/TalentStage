@@ -29,6 +29,18 @@ El listado administrativo y sus acciones se ocultan para usuarios no administrad
 
 Tras un alta o una baja confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite la escritura automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
 
+## Cupo por grupo
+
+Solo Admin/SuperAdmin persistidos configuran el **cupo máximo de integrantes**. El coordinador no consume una plaza: cupo 10 permite 10 integrantes más su coordinador. Los grupos nuevos exigen un entero positivo; los existentes mantienen `capacity: null` y se muestran como **Sin cupo definido**, sin inventar un límite.
+
+La gestión muestra ocupados, máximo y **Faltan: N**, **Cupo completo** o **Exceso histórico: N**. No elimina integrantes históricos. Al llenarse, oculta el alta y limpia la selección; la baja sigue disponible mientras el evento no haya terminado. La vista personal **Mi equipo** conserva únicamente los tres nombres existentes, sin cupo ni integrantes.
+
+El GET de integrantes agrega `capacity` nullable. Ambas rutas de alta cuentan solo integrantes y, tras comprobar permisos, fin del evento, duplicados y elegibilidad, exigen `integrantes actuales + nuevas personas únicas <= cupo`. Un lote que supera el cupo devuelve `409` con `El grupo no tiene cupo suficiente para agregar las personas seleccionadas.` y no agrega a nadie, tampoco para administradores. Los duplicados y candidatos no elegibles conservan sus respuestas anteriores. Un grupo sin cupo sigue permitiendo las altas anteriores.
+
+Las altas individuales, lotes y ambas rutas de edición administrativa comparten una transacción SQL Server con bloqueo parametrizado `UPDLOCK, HOLDLOCK` de la fila del grupo **antes** de releer, contar y guardar. El bloqueo dura hasta commit; un rechazo o excepción revierte la transacción. No hay semáforos de proceso ni nuevo presupuesto de reintentos. Otros proveedores relacionales se rechazan; InMemory solo sirve para pruebas de reglas y no acredita concurrencia. Las bajas no necesitan reservar plazas: como máximo una reducción concurrente se rechaza conservadoramente y puede repetirse tras consultar de nuevo.
+
+Ante rechazo de cupo del servidor, la interfaz refresca integrantes/cupo, limpia la selección y conserva el error, sin reintentar el POST.
+
 ## Evento terminado: solo lectura
 
 Al alcanzar la fecha **y hora** `Event.EndDate` (`ahora >= fin`), nadie puede agregar ni eliminar integrantes: tampoco Admin, SuperAdmin ni el coordinador asignado. El servidor usa su reloj UTC convertido a **hora de Colombia (UTC−5, sin horario de verano)**. El valor almacenado de `EndDate` se interpreta como fecha/hora local colombiana, independientemente de su `DateTimeKind`; no se interpreta como UTC ni como la zona del servidor.
@@ -56,7 +68,7 @@ Cuerpo de alta individual:
 
 No se aceptan evento, coordinador ni grafos de usuarios en esta operación. Los datos de las personas se limitan a identificador y nombre completo; no se devuelven credenciales ni datos bancarios. Los errores no modifican la membresía: `400` para una persona no elegible, `403` para quien no administra el grupo, `404` para grupo inexistente y `409` para membresía duplicada. Sin autenticación, ASP.NET rechaza la solicitud con `401`.
 
-Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`, exclusivamente para Admin/SuperAdmin persistidos. `DELETE /api/workgroups/{id}` también verifica ese rol persistido antes de llamar a la eliminación genérica: ni ser coordinador del propio grupo ni presentar una claim Admin permite crear o eliminar grupos. Los rechazos devuelven `403` sin modificar grupos, integrantes ni usuarios; sin autenticación devuelven `401`. Los contratos de lectura existentes no cambian. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
+Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`, exclusivamente para Admin/SuperAdmin persistidos. `DELETE /api/workgroups/{id}` también verifica ese rol persistido antes de llamar a la eliminación genérica: ni ser coordinador del propio grupo ni presentar una claim Admin permite crear o eliminar grupos. Los rechazos devuelven `403` sin modificar grupos, integrantes ni usuarios; sin autenticación devuelven `401`. Las lecturas administrativas y de integrantes agregan el cupo nullable; la consulta personal no cambia. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
 
 ## Selección múltiple y eliminación
 
@@ -88,4 +100,6 @@ Las pruebas de membresía usan EF Core InMemory, exclusivamente en el proyecto d
 
 Las pruebas de interfaz renderizan los componentes reales con `HtmlRenderer` y un `IRepository` simulado, sin paquetes de UI adicionales. Comprueban integrantes/candidatos, estados vacío/prohibido, visibilidad por rol y coordinador, conservación de enlaces/filtro/listado y callbacks públicos del formulario (refresco, selección, rechazo, envío simultáneo y respuesta incierta). No son clics ni una comprobación visual en navegador.
 
-No se ejecutan SQL Server ni migraciones. InMemory no prueba traducción SQL, restricciones ni concurrencia de SQL Server; la integración visual y el comportamiento en un navegador real quedan pendientes de comprobación manual.
+`WorkGroupCapacityTests` y `WorkGroupCapacityUiTests` cubren creación, permisos persistidos, límites individuales/lotes, edición, null histórico y presentación/callbacks de cupo. `WorkGroupCapacityMigrationTests` genera el SQL de la nueva migración con los servicios EF de SQL Server y un interceptor que prohíbe abrir conexiones; comprueba columna nullable sin default, metadatos y ausencia de operaciones destructivas en Up. No aplica migraciones.
+
+No se ejecuta SQL Server en vivo. InMemory no prueba traducción SQL, restricciones ni concurrencia de SQL Server; la integración visual y el comportamiento en un navegador real quedan pendientes de comprobación manual.

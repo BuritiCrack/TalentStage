@@ -318,6 +318,9 @@ namespace LogisticoWebAPI.Backend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("int");
+
                     b.Property<string>("CoordinatorId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");

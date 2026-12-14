@@ -5,6 +5,9 @@ namespace LogisticoWebAPI.Shared.DTOs;
 public class WorkGroupAdministrationDTO
 {
     public int Id { get; set; }
+    [Display(Name = "Cupo máximo")]
+    public int? Capacity { get; set; }
+    public int MembersCount { get; set; }
     public int EventId { get; set; }
 
     [Required(ErrorMessage = "El campo {0} es obligatorio")]

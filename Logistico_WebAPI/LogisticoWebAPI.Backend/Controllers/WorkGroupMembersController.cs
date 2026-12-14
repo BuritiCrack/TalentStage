@@ -17,6 +17,7 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
 {
     private const string Ineligible = "Solo se pueden agregar personas aceptadas en este evento.";
     private const string Duplicate = "La persona ya pertenece a este grupo.";
+    private const string Full = "El grupo no tiene cupo suficiente para agregar las personas seleccionadas.";
     private const string Ended = "El evento ya terminó. No se pueden modificar los integrantes del grupo.";
 
     [HttpGet]
@@ -30,7 +31,7 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
         var result = await context.WorkGroups.Where(g => g.Id == groupId)
             .Select(g => new WorkGroupMembersDTO
             {
-                Id = g.Id, EventId = g.EventId, Name = g.Name, CoordinatorId = g.CoordinatorId,
+                Id = g.Id, EventId = g.EventId, Name = g.Name, CoordinatorId = g.CoordinatorId, Capacity = g.Capacity,
                 CoordinatorName = g.Coordinator!.FirstName + " " + g.Coordinator.LastName
             }).SingleAsync();
         result.EventEndDate = await EventEndAsync(group);
@@ -47,7 +48,10 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
     }
 
     [HttpPost]
-    public async Task<IActionResult> PostAsync(int groupId, AddWorkGroupMemberDTO member)
+    public Task<IActionResult> PostAsync(int groupId, AddWorkGroupMemberDTO member)
+        => WorkGroupCapacityLock.ExecuteAsync(context, groupId, () => PostLockedAsync(groupId, member), result => result is OkObjectResult);
+
+    private async Task<IActionResult> PostLockedAsync(int groupId, AddWorkGroupMemberDTO member)
     {
         var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
         if (group is null) return NotFound("Grupo de trabajo no encontrado.");
@@ -63,12 +67,16 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
             .SingleOrDefaultAsync();
         if (person is null) return BadRequest(Ineligible);
 
+        if (!await HasCapacityAsync(group, 1)) return Conflict(Full);
         if (!await SaveMembersAsync(groupId, [person.UserId])) return Conflict(Duplicate);
         return Ok(person);
     }
 
     [HttpPost("batch")]
-    public async Task<IActionResult> PostBatchAsync(int groupId, AddWorkGroupMembersDTO members)
+    public Task<IActionResult> PostBatchAsync(int groupId, AddWorkGroupMembersDTO members)
+        => WorkGroupCapacityLock.ExecuteAsync(context, groupId, () => PostBatchLockedAsync(groupId, members), result => result is OkObjectResult);
+
+    private async Task<IActionResult> PostBatchLockedAsync(int groupId, AddWorkGroupMembersDTO members)
     {
         const string conflict = "Una o más personas ya no son elegibles para este grupo.";
         var group = await context.WorkGroups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == groupId);
@@ -85,6 +93,7 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
             .Select(a => new WorkGroupPersonDTO { UserId = a.UserId, FullName = a.User!.FirstName + " " + a.User.LastName })
             .ToListAsync();
         if (people.Count != ids.Length) return Conflict(conflict);
+        if (!await HasCapacityAsync(group, ids.Length)) return Conflict(Full);
         // Nothing is tracked for insertion until the complete selection has passed validation.
         if (!await SaveMembersAsync(groupId, ids)) return Conflict(conflict);
         return Ok(people);
@@ -124,6 +133,10 @@ public class WorkGroupMembersController(DataContext context, TimeProvider? timeP
         => context.EventUsers.Where(a => a.EventId == group.EventId && a.Status == ApplicationStatus.Accepted
             && !context.WorkGroups.Any(g => g.EventId == group.EventId && g.CoordinatorId == a.UserId)
             && !context.WorkGroupMembers.Any(m => m.WorkGroup!.EventId == group.EventId && m.UserId == a.UserId));
+
+    private async Task<bool> HasCapacityAsync(WorkGroup group, int additions)
+        => group.Capacity is null || (long)await context.WorkGroupMembers.CountAsync(m => m.WorkGroupId == group.Id)
+            + additions <= group.Capacity.Value;
 
     private async Task<bool> SaveMembersAsync(int groupId, IEnumerable<string> userIds)
     {

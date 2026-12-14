@@ -140,7 +140,7 @@ public partial class WorkGroupMembersTests
         var groups = new WorkGroupsUnitOfWork(new GenericRepository<WorkGroup>(fixture.Context), new WorkGroupsRepository(fixture.Context));
         var controller = new WorkGroupsController(generic, groups) { ControllerContext = Actor("admin") };
         var created = (OkObjectResult)await controller.PostAsync(new WorkGroupDTO
-        { Name = "Third", EventId = 2, CoordinatorId = "owner" });
+        { Name = "Third", EventId = 2, CoordinatorId = "owner", Capacity = 10 });
         var third = (WorkGroup)created.Value!;
         Assert.AreEqual(2, third.EventId);
         Assert.AreEqual("owner", third.CoordinatorId);

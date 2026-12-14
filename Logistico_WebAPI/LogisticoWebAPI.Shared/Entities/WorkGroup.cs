@@ -6,6 +6,8 @@ namespace LogisticoWebAPI.Shared.Entities
     {
         public int Id { get; set; }
 
+        public int? Capacity { get; set; }
+
         [Required(ErrorMessage = "El campo (0) es obligatorio")]
         [MaxLength(50, ErrorMessage = "El campo {0} no puede tener más de {1} caracteres")]
         [Display(Name = "Nombre del Grupo")]

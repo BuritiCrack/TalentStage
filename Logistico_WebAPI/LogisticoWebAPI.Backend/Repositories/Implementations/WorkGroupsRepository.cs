@@ -47,12 +47,15 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
         {
             try
             {
+                if (workGroupDTO.ValidateCreationCapacity() is { } capacityError)
+                    return new() { Message = capacityError.ErrorMessage };
                 if (await _context.WorkGroups.AnyAsync(g => g.EventId == workGroupDTO.EventId && g.CoordinatorId == workGroupDTO.CoordinatorId)
                     || await _context.WorkGroupMembers.AnyAsync(m => m.WorkGroup!.EventId == workGroupDTO.EventId && m.UserId == workGroupDTO.CoordinatorId))
                     return new() { Message = "La persona ya tiene una asignación en este evento." };
                 var workGroup = new WorkGroup
                 {
                     Name = workGroupDTO.Name,
+                    Capacity = workGroupDTO.Capacity,
                     Description = workGroupDTO.Description,
                     CoordinatorId = workGroupDTO.CoordinatorId,
                     EventId = workGroupDTO.EventId,
@@ -97,7 +100,8 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
         {
             var group = await _context.WorkGroups.AsNoTracking().Where(g => g.Id == id)
                 .Select(g => new WorkGroupAdministrationDTO
-                { Id = g.Id, EventId = g.EventId, Name = g.Name, CoordinatorId = g.CoordinatorId }).SingleOrDefaultAsync();
+                { Id = g.Id, EventId = g.EventId, Name = g.Name, CoordinatorId = g.CoordinatorId,
+                    Capacity = g.Capacity, MembersCount = g.Members!.Count }).SingleOrDefaultAsync();
             if (group is null) return new() { Message = "Grupo de trabajo no encontrado" };
             group.Coordinators = await _context.Users
                 .Where(u => u.Id == group.CoordinatorId || (u.UserType == UserType.Coordinator
@@ -110,7 +114,10 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
             return new() { WasSuccess = true, Result = group };
         }
 
-        public async Task<ActionResponse<WorkGroup>> AdministerAsync(int id, WorkGroupAdministrationDTO request)
+        public Task<ActionResponse<WorkGroup>> AdministerAsync(int id, WorkGroupAdministrationDTO request)
+            => WorkGroupCapacityLock.ExecuteAsync(_context, id, () => AdministerLockedAsync(id, request), result => result.WasSuccess);
+
+        private async Task<ActionResponse<WorkGroup>> AdministerLockedAsync(int id, WorkGroupAdministrationDTO request)
         {
             var group = await _context.WorkGroups.SingleOrDefaultAsync(g => g.Id == id);
             if (group is null) return new() { Message = "Grupo de trabajo no encontrado" };
@@ -125,21 +132,29 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
             if (request.CoordinatorId != group.CoordinatorId && await _context.WorkGroupMembers.AnyAsync(m =>
                 m.WorkGroup!.EventId == group.EventId && m.UserId == request.CoordinatorId))
                 return new() { Message = "La persona ya tiene una asignación en este evento." };
-            return await SaveGroupAsync(group, request.Name, group.Description, request.CoordinatorId);
+            return await SaveGroupAsync(group, request.Name, group.Description, request.CoordinatorId, request.Capacity);
         }
 
-        public async Task<ActionResponse<WorkGroup>> UpdateAsync(WorkGroupDTO workGroupDTO)
+        public Task<ActionResponse<WorkGroup>> UpdateAsync(WorkGroupDTO workGroupDTO)
+            => WorkGroupCapacityLock.ExecuteAsync(_context, workGroupDTO.Id, () => UpdateLockedAsync(workGroupDTO), result => result.WasSuccess);
+
+        private async Task<ActionResponse<WorkGroup>> UpdateLockedAsync(WorkGroupDTO workGroupDTO)
         {
             var group = await _context.WorkGroups.SingleOrDefaultAsync(g => g.Id == workGroupDTO.Id);
             if (group is null) return new() { Message = "Grupo de trabajo no encontrado" };
-            // Legacy full PUT still changes only name/description, never event or coordinator.
-            return await SaveGroupAsync(group, workGroupDTO.Name, workGroupDTO.Description, group.CoordinatorId);
+            // Legacy full PUT still ignores event/coordinator replacement. Null preserves capacity.
+            return await SaveGroupAsync(group, workGroupDTO.Name, workGroupDTO.Description, group.CoordinatorId, workGroupDTO.Capacity);
         }
 
-        private async Task<ActionResponse<WorkGroup>> SaveGroupAsync(WorkGroup group, string name, string? description, string coordinatorId)
+        private async Task<ActionResponse<WorkGroup>> SaveGroupAsync(WorkGroup group, string name, string? description, string coordinatorId, int? capacity)
         {
+            // Null/omission means unchanged on both edit contracts, never unlimited again.
+            var nextCapacity = capacity ?? group.Capacity;
+            if (capacity is <= 0) return new() { Message = "El cupo debe ser un número entero mayor que cero." };
+            if (capacity.HasValue && capacity.Value < await _context.WorkGroupMembers.CountAsync(m => m.WorkGroupId == group.Id))
+                return new() { Message = "El cupo no puede ser inferior al número de integrantes actuales." };
             var validation = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
-            var model = new WorkGroupDTO { Name = name, Description = description, EventId = group.EventId, CoordinatorId = coordinatorId };
+            var model = new WorkGroupDTO { Id = group.Id, Name = name, Description = description, EventId = group.EventId, CoordinatorId = coordinatorId };
             if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(model,
                 new System.ComponentModel.DataAnnotations.ValidationContext(model), validation, true))
                 return new() { Message = validation[0].ErrorMessage };
@@ -150,11 +165,13 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
             var oldName = group.Name;
             var oldDescription = group.Description;
             var oldCoordinator = group.CoordinatorId;
+            var oldCapacity = group.Capacity;
             try
             {
                 group.Name = name;
                 group.Description = description;
                 group.CoordinatorId = coordinatorId;
+                group.Capacity = nextCapacity;
                 await _context.SaveChangesAsync();
                 return new() { WasSuccess = true, Result = group };
             }
@@ -163,6 +180,7 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
                 group.Name = oldName;
                 group.Description = oldDescription;
                 group.CoordinatorId = oldCoordinator;
+                group.Capacity = oldCapacity;
                 _context.Entry(group).State = EntityState.Unchanged;
                 return new() { Message = error is DbUpdateException ? duplicate : error.Message };
             }

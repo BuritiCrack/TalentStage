@@ -26,6 +26,12 @@
         <AuthorizeView Roles="Admin, SuperAdmin">
             <Authorized Context="auth">
                 <div class="mb-3">
+                    <label class="form-label" for="new-group-capacity">Cupo máximo de integrantes:</label>
+                    <InputNumber id="new-group-capacity" class="form-control" @bind-Value="WorkGroupDTO.Capacity" min="1" step="1" />
+                    <ValidationMessage For="@(() => WorkGroupDTO.Capacity)" />
+                    <div class="form-text">Obligatorio al crear. El coordinador no ocupa cupo.</div>
+                </div>
+                <div class="mb-3">
                     <label class="form-label">Coordinador del Grupo: <span class="text-danger">*</span></label>
 
                     @if (IsLoadingCoordinator)

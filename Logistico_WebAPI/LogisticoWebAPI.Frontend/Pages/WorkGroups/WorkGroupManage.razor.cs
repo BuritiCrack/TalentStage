@@ -19,6 +19,8 @@ public partial class WorkGroupManage
     private bool IsSaving;
     private string? Error;
     private string? Success;
+    private bool IsFull => Group?.Capacity is { } capacity && Group.Members.Count >= capacity;
+    private const string Full = "El grupo no tiene cupo suficiente para agregar las personas seleccionadas.";
     private const string Ended = "El evento ya terminó. No se pueden modificar los integrantes del grupo.";
     private bool IsReadOnly => Group?.IsReadOnly == true || Group?.EventEndDate is { } end &&
         DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)).DateTime >= DateTime.SpecifyKind(end, DateTimeKind.Unspecified);
@@ -35,6 +37,11 @@ public partial class WorkGroupManage
     private async Task HandleWriteErrorAsync(HttpResponseWrapper<object> response)
     {
         var message = await response.GetErrorMessageAsync();
+        if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Conflict && message == Full)
+        {
+            await LoadAsync();
+            NewMember = new();
+        }
         if (response.HttpResponseMessage.StatusCode == System.Net.HttpStatusCode.Conflict && message == Ended)
         {
             await LoadAsync();
@@ -65,7 +72,11 @@ public partial class WorkGroupManage
         {
             var response = await Repository.GetAsync<WorkGroupMembersDTO>($"api/workgroups/{GroupId}/members");
             if (response.Error) Error = await response.GetErrorMessageAsync();
-            else Group = response.Response;
+            else
+            {
+                Group = response.Response;
+                if (IsFull) NewMember = new();
+            }
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -109,6 +120,14 @@ public partial class WorkGroupManage
     private async Task AddAsync()
     {
         if (!CanWrite()) return;
+        if (Group!.Capacity is { } capacity && (long)Group.Members.Count + NewMember.UserIds.Distinct().Count() > capacity)
+        {
+            // Clear the bound model too, so a stale rendered form cannot retain its selection.
+            NewMember.UserIds = [];
+            Error = Full;
+            Success = null;
+            return;
+        }
         IsSaving = true;
         Error = null;
         Success = null;

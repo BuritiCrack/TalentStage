@@ -10,9 +10,10 @@ using Microsoft.AspNetCore.Components.Routing;
 namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
 {
     [Authorize(Roles = "Admin,SuperAdmin,Coordinator")]
-    public partial class WorkGroupForm
+    public partial class WorkGroupForm : IDisposable
     {
         private EditContext editContext = null!;
+        private ValidationMessageStore capacityMessages = null!;
         private bool IsLoadingCoordinator;
         [Inject] public IRepository Repository { get; set; } = null!;
         [Inject] public SweetAlertService SweetAlertService { get; set; } = null!;
@@ -26,6 +27,30 @@ namespace LogisticoWebAPI.Frontend.Pages.WorkGroups
         protected override void OnInitialized()
         {
             editContext = new(WorkGroupDTO);
+            capacityMessages = new(editContext);
+            editContext.OnValidationRequested += ValidateCapacity;
+            editContext.OnFieldChanged += ClearCapacityError;
+        }
+
+        private void ValidateCapacity(object? sender, ValidationRequestedEventArgs args)
+        {
+            capacityMessages.Clear();
+            if (WorkGroupDTO.Id == 0 && WorkGroupDTO.ValidateCreationCapacity() is { } error)
+                capacityMessages.Add(editContext.Field(nameof(WorkGroupDTO.Capacity)), error.ErrorMessage!);
+            editContext.NotifyValidationStateChanged();
+        }
+
+        private void ClearCapacityError(object? sender, FieldChangedEventArgs args)
+        {
+            if (args.FieldIdentifier.FieldName != nameof(WorkGroupDTO.Capacity)) return;
+            capacityMessages.Clear();
+            editContext.NotifyValidationStateChanged();
+        }
+
+        public void Dispose()
+        {
+            editContext.OnValidationRequested -= ValidateCapacity;
+            editContext.OnFieldChanged -= ClearCapacityError;
         }
 
         private async Task OnBeforeInternalNavigation(LocationChangingContext context)

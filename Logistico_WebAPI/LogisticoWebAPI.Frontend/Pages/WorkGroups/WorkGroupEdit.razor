@@ -20,6 +20,7 @@ else
     {
         <EditForm Model="Model" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
+            @CapacityValidation
             <ValidationSummary />
             <div class="card">
                 <div class="card-header">@Model.Name</div>
@@ -29,6 +30,13 @@ else
                             <label class="form-label" for="group-name">Nombre del Grupo de Trabajo:</label>
                             <InputText id="group-name" class="form-control" @bind-Value="Model.Name" maxlength="50" />
                             <ValidationMessage For="@(() => Model.Name)" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="group-capacity">Cupo máximo de integrantes:</label>
+                            <InputNumber id="group-capacity" class="form-control" @bind-Value="Model.Capacity" min="1" step="1" />
+                            <ValidationMessage For="@(() => Model.Capacity)" />
+                            <p>Ocupados: @Model.MembersCount · @(Model.Capacity is null ? "Sin cupo definido" : $"Cupo máximo: {Model.Capacity}")</p>
+                            <div class="form-text">No puede ser inferior a los integrantes actuales. Vacío conserva el cupo anterior; el coordinador no ocupa cupo.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label" for="group-coordinator">Coordinador del Grupo:</label>

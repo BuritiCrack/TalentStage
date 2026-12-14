@@ -1,7 +1,7 @@
 # Consultar y editar grupos de trabajo
 
 Las personas pueden consultar sus grupos desde **Eventos → Mis grupos de trabajo**.
-Admin y SuperAdmin pueden usar **Grupos de Trabajo → Editar** para cambiar el nombre y el coordinador.
+Admin y SuperAdmin pueden usar **Grupos de Trabajo → Editar** para cambiar el nombre, el coordinador y el cupo máximo de integrantes.
 
 ## Consulta personal
 
@@ -17,14 +17,15 @@ La consulta conserva todos los grupos históricos, aunque haya varias asignacion
 
 | Ruta | Uso |
 |---|---|
-| `GET /api/workgroups/{id}/administration` | Nombre, coordinador actual y candidatos públicos mínimos para el formulario. |
-| `PUT /api/workgroups/{id}/administration` | Cambiar nombre y coordinador en una sola operación. |
-| `PUT /api/workgroups/full` | Edición existente de nombre/descripción, ahora restringida a Admin/SuperAdmin persistidos; sigue ignorando cambios de evento/coordinador. |
+| `GET /api/workgroups/{id}/administration` | Nombre, coordinador actual, candidatos públicos mínimos, `capacity` nullable y `membersCount` consultado en servidor. |
+| `PUT /api/workgroups/{id}/administration` | Cambiar nombre, coordinador y cupo en una sola operación. |
+| `POST /api/workgroups/full` | Crear con `capacity` entero positivo obligatorio. |
+| `PUT /api/workgroups/full` | Nombre/descripción y cupo para Admin/SuperAdmin persistidos; sigue ignorando cambios de evento/coordinador. |
 
 Ejemplo de administración:
 
 ```json
-{ "name": "Logística", "coordinatorId": "identificador-del-coordinador" }
+{ "name": "Logística", "coordinatorId": "identificador-del-coordinador", "capacity": 10 }
 ```
 
 El servidor comprueba el rol persistido del actor, no solamente el rol declarado en el cliente o JWT.
@@ -33,6 +34,10 @@ Un nuevo coordinador no puede tener ninguna membresía ni coordinación del mism
 Una asignación en otro evento no lo excluye. Conservar el coordinador actual permite editar sin revocar asignaciones históricas, aunque ya no cumpla la elegibilidad para una nueva asignación.
 Los selectores de creación y administración excluyen personas ocupadas y el servidor revalida cada escritura. El selector de administración conserva al coordinador actual.
 `GET /api/workgroups/Coordinators/{eventId}` y `POST /api/workgroups/full` aplican la exclusividad al crear, sin introducir una política nueva de roles para la creación.
+
+El cupo nuevo debe ser un entero positivo (`El cupo debe ser un número entero mayor que cero.`). La obligatoriedad de creación se valida mediante el mismo método del DTO en el formulario y repositorio, después de la autorización del servidor; así un actor no administrador con cupo omitido conserva su `403`, no un nuevo `400` previo. Al editar, no puede ser inferior al número de integrantes actuales (`El cupo no puede ser inferior al número de integrantes actuales.`); igualar la ocupación sí está permitido. El coordinador no cuenta. Ambas rutas PUT aplican la misma regla y bloqueo de grupo que las altas; el GET usa un conteo de integrantes en la consulta, no una navegación sin cargar.
+
+**Invariante de compatibilidad:** `capacity` omitido o `null` en cualquiera de los PUT conserva el límite anterior; nunca lo elimina. Un grupo histórico sin cupo puede seguir editándose con null hasta configurarlo. Vaciar el campo del formulario conserva el cupo, que se vuelve a consultar tras guardar. No se inventa un valor 0 ni se permite convertir un límite configurado en ilimitado. El listado administrativo muestra ocupados/máximo/faltantes y cualquier exceso histórico sin borrar personas.
 
 El nombre sigue siendo obligatorio, admite hasta 50 caracteres y debe ser único dentro del evento.
 Primero se validan ambos campos; una solicitud rechazada no cambia el nombre, coordinador, usuarios ni membresías.

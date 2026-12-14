@@ -28,6 +28,11 @@ else
             <div class="card-body">
                 <h4>@Group.Name</h4>
                 <p><strong>Coordinador:</strong> @Group.CoordinatorName</p>
+                <p>Ocupados: @Group.Members.Count · @(Group.Capacity is null ? "Sin cupo definido" : $"Cupo máximo: {Group.Capacity}")</p>
+                @if (Group.Capacity is { } capacity)
+                {
+                    <p>@(Group.Members.Count > capacity ? $"Exceso histórico: {Group.Members.Count - capacity}" : Group.Members.Count == capacity ? "Cupo completo" : $"Faltan: {capacity - Group.Members.Count}")</p>
+                }
                 <h5>Integrantes (@Group.Members.Count)</h5>
                 @if (Group.Members.Count == 0)
                 {
@@ -56,6 +61,10 @@ else
         @if (IsReadOnly)
         {
             <div class="alert alert-info" role="note">@Ended</div>
+        }
+        else if (IsFull)
+        {
+            <div class="alert alert-info">No hay cupo disponible para nuevas incorporaciones.</div>
         }
         else if (Group.EligibleMembers.Count == 0)
         {

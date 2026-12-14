@@ -43,7 +43,7 @@ public class CoordinatorWorkGroupIsolationTests
         fixture.SignIn(actor);
         var before = await fixture.SnapshotAsync();
         var create = await fixture.Client.PostAsJsonAsync("/api/workgroups/full",
-            new WorkGroupDTO { Name = "Nueva área", EventId = 1, CoordinatorId = "next" });
+            new WorkGroupDTO { Name = "Nueva área", EventId = 1, CoordinatorId = "next", Capacity = 10 });
         Assert.AreEqual(HttpStatusCode.OK, create.StatusCode);
         var created = await create.Content.ReadFromJsonAsync<JsonElement>();
         var id = created.GetProperty("id").GetInt32();

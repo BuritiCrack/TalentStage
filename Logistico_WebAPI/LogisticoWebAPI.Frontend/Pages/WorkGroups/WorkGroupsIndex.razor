@@ -130,6 +130,11 @@ else
                                 <p class="card-text">
                                     <strong>Coordinador:</strong> @workGroup.Coordinator?.FullName<br />
                                     <strong>Miembros:</strong> @workGroup.MembersCount<br />
+                                    <span>Ocupados: @workGroup.MembersCount · @(workGroup.Capacity is null ? "Sin cupo definido" : $"Cupo máximo: {workGroup.Capacity}")</span><br />
+                                    @if (workGroup.Capacity is { } capacity)
+                                    {
+                                        <span>@(workGroup.MembersCount > capacity ? $"Exceso histórico: {workGroup.MembersCount - capacity}" : workGroup.MembersCount == capacity ? "Cupo completo" : $"Faltan: {capacity - workGroup.MembersCount}")</span><br />
+                                    }
                                     @if (!string.IsNullOrEmpty(workGroup.Description))
                                     {
                                         <strong>Descripción:</strong>
