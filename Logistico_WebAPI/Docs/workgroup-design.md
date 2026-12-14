@@ -1,44 +1,46 @@
-# Grupos como áreas operativas del evento
+# Groups as operational areas of an event
 
-El objetivo es distribuir personas entre áreas de trabajo: requisa en la entrada, perímetro, ingreso a arena o estadio, gramilla y ubicación del público. Un grupo representa un área con un coordinador responsable y sus integrantes; no es una agenda de turnos ni una tarea individual.
+The goal is to distribute people across work areas: entrance screening, perimeter, arena or stadium access, field, and audience seating. A group represents an area with a responsible coordinator and its members; it is not a shift schedule or an individual task.
 
-## Regla vigente
+Spanish error messages and example group names in this guide are preserved literals. The expression `ahora >= fin` is retained as the original cutoff notation (now >= end).
 
-**Una persona tiene una sola asignación por evento**, como coordinador o integrante. La exclusividad incluye roles distintos y el mismo grupo: un integrante no se convierte en coordinador mientras conserve su membresía. Esta decisión sustituye expresamente la anterior autorización de pertenecer a varios grupos del mismo evento.
+## Current rule
 
-- Los integrantes deben tener postulación Accepted en el mismo evento; para reasignar coordinación se conserva además el rol Coordinator persistido. La creación de grupos queda reservada a Admin/SuperAdmin persistidos.
-- Los selectores excluyen cualquier membresía o coordinación del evento; las rutas de escritura revalidan, aunque el cliente envíe una selección antigua o manipulada.
-- Admin/SuperAdmin persistidos crean y eliminan grupos y administran nombre y coordinador. El coordinador asignado gestiona integrantes, no la administración del grupo. La reasignación actualiza inmediatamente ese permiso; no cambia roles globales.
-- Un lote se valida completo antes de preparar inserciones y usa un solo SaveChanges: si una persona ya está asignada, no se agrega ninguna, aunque otra sea elegible.
-- Las asignaciones de otros eventos no bloquean la participación. El evento del grupo no se cambia al editar.
-- No se borran asignaciones históricas incompatibles. Mantener al coordinador actual al editar sigue permitido. La consulta personal conserva las membresías de usuarios integrantes; para Coordinator persistido devuelve solo sus grupos coordinados, no membresías históricas ajenas. No limita el resultado al primer grupo.
-- Al llegar a `Event.EndDate`, interpretado como fecha/hora colombiana (UTC−5) sin depender de `DateTimeKind`, las altas individuales, lotes y bajas de integrantes quedan bloqueadas para todos, incluidos Admin/SuperAdmin y coordinador asignado. El servidor revalida con su reloj en cada escritura (`ahora >= fin`), devuelve `409` con `El evento ya terminó. No se pueden modificar los integrantes del grupo.` y no prepara cambios. Un evento ausente también bloquea escrituras. La lectura histórica sigue disponible; el GET agrega `isReadOnly` y `eventEndDate`. La interfaz conserva miembros y retorno, pero no formularios; comprueba el corte en callbacks sin temporizadores y refresca ante rechazo del servidor. No se modifican la creación/edición de eventos o grupos.
-- Eliminar un integrante durante un evento activo elimina solo el vínculo, nunca la persona. Una transferencia requiere retirar primero la asignación anterior; no hay limpieza, promoción ni traslado automáticos.
+**A person has only one assignment per event**, as a coordinator or member. Exclusivity includes different roles and the same group: a member cannot become coordinator while retaining membership. This decision explicitly replaces the previous permission to belong to several groups in the same event.
 
-## Recorrido de comprobación
+- Members must have an Accepted application in the same event; coordinator reassignment also retains the persisted Coordinator role requirement. Group creation is reserved for persisted Admin/SuperAdmin users.
+- Selectors exclude any membership or coordination assignment in the event; write routes revalidate even if the client submits a stale or manipulated selection.
+- Persisted Admin/SuperAdmin users create and delete groups and manage name and coordinator. The assigned coordinator manages members, not group administration. Reassignment updates that permission immediately; it does not change global roles.
+- A batch is validated in full before preparing inserts and uses a single SaveChanges: if one person is already assigned, nobody is added, even if another person is eligible.
+- Assignments in other events do not block participation. The group's event does not change when editing.
+- Incompatible historical assignments are not deleted. Keeping the current coordinator when editing remains allowed. Personal lookup preserves memberships for member users; for a persisted Coordinator, it returns only coordinated groups, not unrelated historical memberships. Results are not limited to the first group.
+- On reaching `Event.EndDate`, interpreted as Colombian date/time (UTC−5) independently of `DateTimeKind`, individual additions, batches, and member removals are blocked for everyone, including Admin/SuperAdmin and the assigned coordinator. The server revalidates against its clock on every write (`ahora >= fin`), returns `409` with `El evento ya terminó. No se pueden modificar los integrantes del grupo.`, and prepares no changes. A missing event also blocks writes. Historical reading remains available; the GET adds `isReadOnly` and `eventEndDate`. The UI retains members and return navigation but not forms; it checks the cutoff in callbacks without timers and refreshes upon server rejection. Event or group creation/editing is not modified.
+- Removing a member during an active event deletes only the link, never the person. A transfer requires removing the previous assignment first; there is no automatic cleanup, promotion, or transfer.
 
-| Área | Selección y defensa en servidor |
+## Verification walkthrough
+
+| Area | Selection and server-side protection |
 |---|---|
-| Creación | Solo Admin/SuperAdmin persistidos pueden usar `POST /api/workgroups/full`; `GET /api/workgroups/Coordinators/{eventId}` excluye ocupados y el POST revalida la asignación del evento. |
-| Eliminación | `DELETE /api/workgroups/{id}` verifica Admin/SuperAdmin persistido antes de reutilizar la eliminación genérica. El coordinador, incluso del propio grupo, recibe `403`. |
-| Navegación | Index/Create son rutas Admin/SuperAdmin; el coordinador gestiona integrantes desde `/workgroups/mine` y vuelve allí. No accede al listado administrativo mediante el enlace de retorno. |
-| Administración | `GET/PUT /api/workgroups/{id}/administration` mantiene al coordinador actual y bloquea nuevas asignaciones ocupadas sin cambiar nombre ni membresías al rechazar. |
-| Integrantes | `GET/POST /api/workgroups/{id}/members` y `POST .../batch` excluyen membresías y coordinaciones del evento. El duplicado individual conserva su `409` y mensaje anterior. |
+| Creation | Only persisted Admin/SuperAdmin users can use `POST /api/workgroups/full`; `GET /api/workgroups/Coordinators/{eventId}` excludes assigned people and the POST revalidates the event assignment. |
+| Deletion | `DELETE /api/workgroups/{id}` checks persisted Admin/SuperAdmin authorization before reusing generic deletion. A coordinator receives `403`, even for their own group. |
+| Navigation | Index/Create are Admin/SuperAdmin routes; coordinators manage members through `/workgroups/mine` and return there. They do not access the administrative list through the return link. |
+| Administration | `GET/PUT /api/workgroups/{id}/administration` retains the current coordinator and blocks new assignments of already-assigned people without changing the name or memberships upon rejection. |
+| Members | `GET/POST /api/workgroups/{id}/members` and `POST .../batch` exclude memberships and coordination assignments in the event. An individual duplicate retains its `409` and previous message. |
 
-Por ejemplo: quien integra Perímetro no aparece para Entrada ni como nuevo coordinador de Perímetro; tampoco puede agregarse con un POST directo. Quien coordina Entrada no aparece en los otros selectores del evento. Ambas personas pueden participar en otro evento si cumplen sus requisitos.
+For example: a member of Perímetro does not appear as a candidate for Entrada or as a new coordinator of Perímetro; they cannot be added with a direct POST either. The coordinator of Entrada does not appear in the event's other selectors. Both people can participate in another event if they meet its requirements. Perímetro and Entrada are literal example group names (Perimeter and Entrance).
 
-Las regresiones están en `WorkGroupMembersTests` (incluidos `WorkGroupMembersHttpTests.cs` y `WorkGroupExclusivityTests.cs`) y `WorkGroupAdministrationTests`. Comprueban interfaces públicas, mensajes y estado observable tras rechazos, lotes mixtos, otros eventos y edición sin cambiar el coordinador histórico. Los resultados de ejecución se entregan por separado; este documento no declara aprobación de revisión independiente ni nativa.
+Regression tests are in `WorkGroupMembersTests` (including `WorkGroupMembersHttpTests.cs` and `WorkGroupExclusivityTests.cs`) and `WorkGroupAdministrationTests`. They check public interfaces, messages, and observable state after rejections, mixed batches, other events, and editing without changing the historical coordinator. Execution results are delivered separately; this document does not claim independent or native review approval.
 
-## Persistencia y coordinación de cupo
+## Capacity persistence and coordination
 
-`WorkGroup.Capacity` es un entero nullable. La migración nueva `20260720000000_AddWorkGroupCapacity` agrega solo `[Capacity] int NULL` a `WorkGroups`, sin DEFAULT, backfill, UPDATE ni limpieza histórica; snapshot y metadatos reflejan la misma columna. La validación positiva se aplica en DTO/repositorio, no convirtiendo los registros existentes en obligatorios. El CLI disponible es EF 7.0.11 frente a runtime 9.0.6 y no existe factoría de diseño aislada: se prepararon estáticamente migración y metadatos, sin arrancar Program/SeedDb. La comprobación usa `IMigrator.GenerateScript` entre la migración anterior de grupos y esta nueva, junto a `IMigrationsModelDiffer`, con conexiones prohibidas por interceptor.
+`WorkGroup.Capacity` is a nullable integer. The new migration `20260720000000_AddWorkGroupCapacity` adds only `[Capacity] int NULL` to `WorkGroups`, with no DEFAULT, backfill, UPDATE, or historical cleanup; the snapshot and metadata reflect the same column. Positive-value validation is applied in the DTO/repository, not by making existing records mandatory. The available CLI is EF 7.0.11 versus runtime 9.0.6, and there is no isolated design-time factory: the migration and metadata were prepared statically, without starting Program/SeedDb. Verification uses `IMigrator.GenerateScript` between the previous group migration and this new one, alongside `IMigrationsModelDiffer`, with connections prohibited by an interceptor.
 
-`WorkGroupCapacityLock` es el único límite de coordinación para altas y cambios de cupo: transacción de SQL Server, bloqueo parametrizado `UPDLOCK, HOLDLOCK` por id de grupo, recarga de cualquier entidad ya seguida, relectura, conteo, validación y guardado antes de commit. Un rechazo o excepción causa rollback al disponer la transacción. Se reutiliza la estrategia de ejecución configurada por EF, sin añadir reintentos. No se adquieren varios bloqueos de grupo por solicitud. InMemory tiene una excepción explícita solo para pruebas funcionales; los demás proveedores se rechazan en lugar de simular seguridad. Las dos rutas PUT preservan el límite con null/omisión, evitando que clientes antiguos lo borren.
+`WorkGroupCapacityLock` is the sole coordination boundary for additions and capacity changes: a SQL Server transaction, parameterized `UPDLOCK, HOLDLOCK` by group ID, reload of any already-tracked entity, reread, count, validation, and save before commit. A rejection or exception causes rollback when the transaction is disposed. It reuses EF's configured execution strategy without adding retries. No request acquires multiple group locks. InMemory has an explicit exception only for functional tests; other providers are rejected rather than simulating safety. Both PUT routes preserve the limit with null/omission, preventing older clients from erasing it.
 
-**Antes del despliegue:** revisar el SQL aditivo y disponer de un backup SQL verificado antes de solicitar autorización separada para aplicar la migración. No se ha aplicado, ni se autoriza hacerlo por este cambio. Probar en un SQL Server aislado altas simultáneas (individual/lote) y alta frente a reducción antes de afirmar prueba de concurrencia. `Down` retira únicamente la columna Capacity, perdiendo sus valores; no es permiso para revertir ni para ejecutar el Down de la antigua migración que crea las tablas.
+**Before deployment:** review the additive SQL and have a verified SQL backup before requesting separate authorization to apply the migration. It has not been applied, and this change does not authorize applying it. Test simultaneous additions (individual/batch) and addition versus capacity reduction in an isolated SQL Server before claiming concurrency evidence. `Down` removes only the Capacity column, losing its values; this is not permission to roll back or execute the Down of the old migration that creates the tables.
 
-## Límites y fuera de alcance
+## Limitations and out of scope
 
-La nueva migración se limita al cupo nullable; no hay restricción nueva por persona/evento. El índice existente solo garantiza unicidad por grupo/persona: las consultas previas no garantizan exclusividad entre solicitudes simultáneas de grupos o roles distintos. Las pruebas InMemory/HTTP no prueban traducción, aislamiento ni concurrencia en SQL Server; no se ejecutó SQL en vivo. La comprobación visual en navegador queda separada.
+The new migration is limited to nullable capacity; there is no new person/event constraint. The existing index only guarantees uniqueness per group/person: prechecks do not guarantee exclusivity between simultaneous requests for different groups or roles. InMemory/HTTP tests do not prove translation, isolation, or concurrency in SQL Server; no live SQL was run. Visual browser verification remains separate.
 
-No se implementan horarios, turnos, programación de tareas, reasignaciones masivas, limpieza histórica ni cambios de roles. Detalles de uso y errores: [integrantes](workgroup-members.md) y [administración](workgroup-administration.md).
+Schedules, shifts, task scheduling, bulk reassignments, historical cleanup, and role changes are not implemented. Usage and error details: [members](workgroup-members.md) and [administration](workgroup-administration.md).

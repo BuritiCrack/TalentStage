@@ -1,25 +1,25 @@
-# Eliminar un grupo: aviso y lista actualizada
+# Delete a workgroup: notification and refreshed list
 
-Al confirmar la eliminación y recibir una respuesta exitosa de la API, la lista se vuelve a consultar y aparece el aviso **«Grupo de trabajo eliminado.»**, con icono de éxito.
+After deletion is confirmed and the API returns a successful response, the list is fetched again and the notification **«Grupo de trabajo eliminado.»** appears with a success icon. This Spanish notification is a literal UI message (meaning “Workgroup deleted”).
 
-## Comportamiento esperado
+## Expected behavior
 
-- **Confirmar:** se envía un solo DELETE a `/api/workgroups/{id}`. Después se recargan la lista y el total de páginas mediante la carga existente, conservando evento, filtro y página actual. La tarjeta eliminada desaparece; si no quedan resultados, se muestra el estado vacío existente.
-- **Cancelar:** no se envía DELETE, no se recarga la lista y no aparece un aviso de éxito.
-- **Error:** se conserva el mensaje de error existente, sin recargar, repetir el DELETE ni anunciar éxito.
-- **404:** se mantiene la navegación existente a `/workGroups`, sin recarga ni aviso de eliminación exitosa.
+- **Confirm:** sends a single DELETE to `/api/workgroups/{id}`. The existing loading mechanism then reloads the list and total page count, preserving the event, filter, and current page. The deleted card disappears; if no results remain, the existing empty state appears.
+- **Cancel:** sends no DELETE, does not reload the list, and displays no success notification.
+- **Error:** preserves the existing error message without reloading, repeating the DELETE, or announcing success.
+- **404:** preserves the existing navigation to `/workGroups`, without reloading or displaying a successful-deletion notification.
 
-El cambio está limitado a la respuesta visual y la actualización de la lista. No modifica la API, permisos, reglas de eliminación ni concurrencia de producción.
+The change is limited to visual feedback and refreshing the list. It does not modify the API, permissions, deletion rules, or production concurrency.
 
-## Verificación automatizada
+## Automated verification
 
-`WorkGroupDeletionUiTests` despacha el evento `onclick` registrado por el componente renderizado y simula JavaScript mediante `IJSRuntime`, completando el callback público de SweetAlert. Comprueba las consultas, las tarjetas renderizadas y el mensaje exacto enviado a SweetAlert en `Html`, incluido su icono.
+`WorkGroupDeletionUiTests` dispatches the `onclick` event registered by the rendered component and simulates JavaScript through `IJSRuntime`, completing SweetAlert's public callback. It checks queries, rendered cards, and the exact message sent to SweetAlert in `Html`, including its icon.
 
-- RED previo al cambio: 3 fallos de comportamiento y 3 casos correctos.
-- Pruebas enfocadas: 6 correctas, 0 fallos, 0 omitidas.
-- Suite completa: 136 correctas, 0 fallos, 0 omitidas.
-- Compilación Release con analizadores: correcta, sin errores; permanecen las advertencias conocidas CS0649 y CS0414.
+- RED before the change: 3 behavioral failures and 3 passing cases.
+- Focused tests: 6 passed, 0 failed, 0 skipped.
+- Full suite: 136 passed, 0 failed, 0 skipped.
+- Release build with analyzers: successful, with no errors; the known CS0649 and CS0414 warnings remain.
 
-La clase de pruebas se ejecuta sin paralelismo porque SweetAlert comparte un diccionario estático de solicitudes pendientes; el clic tiene una espera máxima de 10 segundos. Esto no altera la configuración global de pruebas.
+The test class runs without parallelism because SweetAlert shares a static dictionary of pending requests; the click has a maximum wait of 10 seconds. This does not alter the global test configuration.
 
-Estas comprobaciones no sustituyen una validación visual en navegador ni implican aprobación de revisión. Los intentos anteriores con errores del arnés y el timeout quedan registrados en el historial de ejecución.
+These checks do not replace visual browser validation or imply review approval. Earlier attempts with harness errors and the timeout remain recorded in the execution history.

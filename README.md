@@ -171,7 +171,7 @@ In Visual Studio, configure **both Backend and Frontend** as startup projects. S
 
 The interface displays occupancy, configured capacity, and remaining places or an unconfigured-capacity state. Full groups do not bypass server validation even when a request is sent outside the UI.
 
-See the [member rules](Logistico_WebAPI/Docs/workgroup-members.md), [administration guide](Logistico_WebAPI/Docs/workgroup-administration.md), and [design notes](Logistico_WebAPI/Docs/workgroup-design.md) for detailed routes and response behavior. These detailed documents currently retain their existing language.
+See the [member rules](Logistico_WebAPI/Docs/workgroup-members.md), [administration guide](Logistico_WebAPI/Docs/workgroup-administration.md), and [design notes](Logistico_WebAPI/Docs/workgroup-design.md) for detailed routes and response behavior. Documentation is maintained in English; original-language quotations and observable API/UI messages are preserved as literal evidence.
 
 ## Images and storage
 

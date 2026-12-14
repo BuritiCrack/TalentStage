@@ -1,105 +1,107 @@
-# Integrantes de grupos de trabajo
+# Workgroup members
 
-Un evento puede tener varios grupos operativos y cada grupo conserva un único coordinador. Cada persona solo puede tener una asignación dentro del evento, como coordinador o integrante, nunca ambas. Esta regla sustituye la anterior autorización de pertenecer a varios grupos del mismo evento. Las asignaciones históricas no se eliminan automáticamente. Véase [Diseño](workgroup-design.md).
+An event can have several operational groups, and each group retains a single coordinator. Each person can have only one assignment within the event, as a coordinator or member, never both. This rule replaces the previous permission to belong to several groups in the same event. Historical assignments are not deleted automatically. See [Design](workgroup-design.md).
 
-## Consulta personal: Mi equipo
+Spanish UI labels, API error messages, JSON sample values, and original explanatory expressions in backticks are preserved literals in this guide. In particular, `ahora >= fin` means now >= end, and `integrantes actuales + nuevas personas únicas <= cupo` means current members + unique new people <= capacity.
 
-Desde **Mis postulaciones → Ver mi equipo**, en la tarjeta del evento, se abre `/myteam/{EventId}`. El botón solo aparece cuando se confirma una asignación personal para ese evento; tener una postulación **Aceptada** no basta. Se consulta `GET /api/myworkgroups` una sola vez para todas las tarjetas, sin consultas por tarjeta. Mientras carga no se infiere ninguna asignación; si falla, se informa sin bloquear las postulaciones ni su cancelación.
+## Personal lookup: My team
 
-La vista autenticada consulta `GET /api/myworkgroups?eventId={EventId}` y muestra únicamente **nombre del evento, nombre del grupo y nombre del coordinador**, además del título y **Volver a Mis postulaciones** (`/myapplications`). No muestra integrantes, datos privados ni controles de edición o gestión, tampoco para Coordinator/Admin/SuperAdmin. No consulta la ruta de integrantes. Si hay varias asignaciones históricas devueltas para el evento, muestra todas, sin elegir arbitrariamente una. Sin asignación muestra un aviso informativo; ante un error muestra un aviso y conserva el retorno.
+From **Mis postulaciones → Ver mi equipo**, on the event card, users open `/myteam/{EventId}`. The button appears only when a personal assignment for that event is confirmed; having an **Aceptada** application is not enough. `GET /api/myworkgroups` is queried once for all cards, without per-card queries. No assignment is inferred while loading; failures are reported without blocking applications or cancellation.
 
-La consulta sigue disponible después de terminar el evento y no concede permisos de edición. Reutiliza el alcance personal de la API: para un Coordinator persistido son sus grupos coordinados; para integrantes, sus membresías. No envía `userId` ni modifica roles, permisos o contratos. El acceso global **Mis grupos de trabajo** sigue reservado a Coordinator en la navegación y conserva sus enlaces de gestión existentes.
+The authenticated view queries `GET /api/myworkgroups?eventId={EventId}` and displays only **event name, group name, and coordinator name**, plus the title and **Volver a Mis postulaciones** (`/myapplications`). It does not show members, private data, or editing or management controls, even for Coordinator/Admin/SuperAdmin. It does not query the members route. If multiple historical assignments are returned for the event, it displays all of them rather than arbitrarily choosing one. Without an assignment it displays an informational notice; on error it displays a notice and retains return navigation.
 
-## Gestión
+The lookup remains available after the event ends and grants no editing permissions. It reuses the API's personal scope: coordinated groups for a persisted Coordinator, memberships for members. It does not send `userId` or modify roles, permissions, or contracts. Global **Mis grupos de trabajo** access remains reserved for Coordinator in navigation and retains its existing management links.
 
-El coordinador también puede acceder desde **Mis grupos de trabajo → Gestionar integrantes**. Cada grupo que coordina muestra el indicador **Sos coordinador** y un enlace a la pantalla de gestión existente. Si su rol persistido es Coordinator, solo se muestran los grupos que coordina, incluso cuando conserva membresías históricas en otros grupos. Se muestran todas sus coordinaciones, también al filtrar por evento; no se elige arbitrariamente el primer grupo. Los usuarios integrantes conservan su listado personal de membresías. **Mis postulaciones** conserva sus estados, cancelación y acceso a más eventos, y agrega la consulta personal descrita abajo.
+## Management
 
-`GET /api/myworkgroups` conserva los datos públicos del grupo y agrega `canManageMembers` (por defecto `false`), calculado con la identidad y el rol persistidos: indica si la persona es el coordinador asignado. Es una indicación para mostrar el acceso, no una autorización; las rutas de integrantes mantienen sus comprobaciones del servidor.
+The coordinator can also access management through **Mis grupos de trabajo → Gestionar integrantes**. Each coordinated group displays the **Sos coordinador** indicator and a link to the existing management screen. If their persisted role is Coordinator, only coordinated groups appear, even when historical memberships in other groups remain. All coordination assignments are shown, including when filtering by event; the first group is not arbitrarily chosen. Member users retain their personal membership list. **Mis postulaciones** retains its statuses, cancellation, and access to more events, and adds the personal lookup described above.
 
-El coordinador vuelve desde la gestión a **Mis grupos de trabajo** (`/workgroups/mine`), nunca al listado administrativo del evento. **Eventos → Grupos de trabajo**, su creación y edición están reservados a Admin/SuperAdmin. El administrador conserva el retorno a los grupos del evento.
+`GET /api/myworkgroups` preserves public group data and adds `canManageMembers` (default `false`), calculated using persisted identity and role: it indicates whether the person is the assigned coordinator. It is a hint for displaying access, not authorization; member routes retain their server-side checks.
 
-Desde sus accesos respectivos, el administrador (incluido el administrador principal) o el coordinador asignado al grupo puede:
+The coordinator returns from management to **Mis grupos de trabajo** (`/workgroups/mine`), never to the event's administrative list. **Eventos → Grupos de trabajo**, creation, and editing are reserved for Admin/SuperAdmin. Administrators retain return navigation to the event's groups.
 
-- Consultar los integrantes actuales.
-- Elegir personas con postulación **Aceptada** en el mismo evento.
-- Agregar una o varias personas al grupo, sin duplicar su membresía.
-- Eliminar integrantes del grupo sin eliminar las personas ni sus otras membresías. Para cambiar de grupo, elimine el vínculo y agregue la persona al grupo destino.
+Through their respective entry points, an administrator (including the main administrator) or the group's assigned coordinator can:
 
-El listado administrativo y sus acciones se ocultan para usuarios no administradores o cuando falla la consulta del usuario actual, incluso al renderizar directamente el componente. El acceso personal de gestión solo aparece para el coordinador asignado. Ser coordinador de otro grupo no concede permiso. La API vuelve a comprobar la identidad, el grupo y la aceptación al agregar: manipular la selección del navegador no permite saltarse las reglas. Los candidatos con cualquier membresía o coordinación del mismo evento quedan excluidos, incluido el coordinador del propio grupo; estar asignado en otro evento no impide participar. Esta regla se vuelve a evaluar en cada consulta y escritura, de modo que una reasignación de coordinador afecta de inmediato la autorización y la elegibilidad. No hay transferencias, promociones de rol ni bajas automáticas por cambios posteriores.
+- View current members.
+- Choose people with an **Aceptada** application in the same event.
+- Add one or several people to the group without duplicating membership.
+- Remove members from the group without deleting people or their other memberships. To change groups, remove the link and add the person to the destination group.
 
-Tras un alta o una baja confirmada, la pantalla vuelve a consultar integrantes y candidatos y limpia la selección. Mientras guarda, desactiva los controles y evita envíos simultáneos. Un rechazo muestra el error; un `403` oculta el formulario. Si se pierde la respuesta o vence el tiempo de espera, no se repite la escritura automáticamente: se pide actualizar la página antes de intentar de nuevo, porque el servidor podría haberla procesado.
+The administrative list and its actions are hidden for non-administrators or when the current-user query fails, even when rendering the component directly. Personal management access appears only for the assigned coordinator. Coordinating another group grants no permission. The API rechecks identity, group, and acceptance when adding: manipulating the browser selection cannot bypass the rules. Candidates with any membership or coordination assignment in the same event are excluded, including the group's own coordinator; assignment in another event does not prevent participation. This rule is reevaluated on every query and write, so coordinator reassignment immediately affects authorization and eligibility. There are no automatic transfers, role promotions, or removals due to later changes.
 
-## Cupo por grupo
+After a confirmed addition or removal, the screen queries members and candidates again and clears the selection. While saving, it disables controls and prevents simultaneous submissions. A rejection displays the error; a `403` hides the form. If the response is lost or times out, the write is not repeated automatically: users are asked to refresh the page before trying again because the server may have processed it.
 
-Solo Admin/SuperAdmin persistidos configuran el **cupo máximo de integrantes**. El coordinador no consume una plaza: cupo 10 permite 10 integrantes más su coordinador. Los grupos nuevos exigen un entero positivo; los existentes mantienen `capacity: null` y se muestran como **Sin cupo definido**, sin inventar un límite.
+## Group capacity
 
-La gestión muestra ocupados, máximo y **Faltan: N**, **Cupo completo** o **Exceso histórico: N**. No elimina integrantes históricos. Al llenarse, oculta el alta y limpia la selección; la baja sigue disponible mientras el evento no haya terminado. La vista personal **Mi equipo** conserva únicamente los tres nombres existentes, sin cupo ni integrantes.
+Only persisted Admin/SuperAdmin users configure the **maximum member capacity**. The coordinator does not occupy a place: capacity 10 allows 10 members plus their coordinator. New groups require a positive integer; existing groups retain `capacity: null` and display **Sin cupo definido**, without inventing a limit.
 
-El GET de integrantes agrega `capacity` nullable. Ambas rutas de alta cuentan solo integrantes y, tras comprobar permisos, fin del evento, duplicados y elegibilidad, exigen `integrantes actuales + nuevas personas únicas <= cupo`. Un lote que supera el cupo devuelve `409` con `El grupo no tiene cupo suficiente para agregar las personas seleccionadas.` y no agrega a nadie, tampoco para administradores. Los duplicados y candidatos no elegibles conservan sus respuestas anteriores. Un grupo sin cupo sigue permitiendo las altas anteriores.
+Management shows occupied places, maximum, and **Faltan: N**, **Cupo completo**, or **Exceso histórico: N**. It does not remove historical members. When full, it hides additions and clears the selection; removal remains available while the event has not ended. The personal **Mi equipo** view retains only the three existing names, without capacity or members.
 
-Las altas individuales, lotes y ambas rutas de edición administrativa comparten una transacción SQL Server con bloqueo parametrizado `UPDLOCK, HOLDLOCK` de la fila del grupo **antes** de releer, contar y guardar. El bloqueo dura hasta commit; un rechazo o excepción revierte la transacción. No hay semáforos de proceso ni nuevo presupuesto de reintentos. Otros proveedores relacionales se rechazan; InMemory solo sirve para pruebas de reglas y no acredita concurrencia. Las bajas no necesitan reservar plazas: como máximo una reducción concurrente se rechaza conservadoramente y puede repetirse tras consultar de nuevo.
+The members GET adds nullable `capacity`. Both addition routes count only members and, after checking permissions, event end, duplicates, and eligibility, require `integrantes actuales + nuevas personas únicas <= cupo`. A batch exceeding capacity returns `409` with `El grupo no tiene cupo suficiente para agregar las personas seleccionadas.` and adds nobody, even for administrators. Duplicates and ineligible candidates retain their previous responses. A group without capacity continues to allow the previous additions.
 
-Ante rechazo de cupo del servidor, la interfaz refresca integrantes/cupo, limpia la selección y conserva el error, sin reintentar el POST.
+Individual additions, batches, and both administrative editing routes share a SQL Server transaction with a parameterized `UPDLOCK, HOLDLOCK` on the group row **before** rereading, counting, and saving. The lock lasts until commit; a rejection or exception rolls back the transaction. There are no process semaphores or new retry budgets. Other relational providers are rejected; InMemory serves only for rule tests and provides no concurrency evidence. Removals do not need to reserve places: at most, a concurrent capacity reduction is conservatively rejected and can be retried after querying again.
 
-## Evento terminado: solo lectura
+Upon server-side capacity rejection, the UI refreshes members/capacity, clears the selection, and retains the error without retrying the POST.
 
-Al alcanzar la fecha **y hora** `Event.EndDate` (`ahora >= fin`), nadie puede agregar ni eliminar integrantes: tampoco Admin, SuperAdmin ni el coordinador asignado. El servidor usa su reloj UTC convertido a **hora de Colombia (UTC−5, sin horario de verano)**. El valor almacenado de `EndDate` se interpreta como fecha/hora local colombiana, independientemente de su `DateTimeKind`; no se interpreta como UTC ni como la zona del servidor.
+## Ended event: read-only
 
-Las tres escrituras (alta individual, lote y baja) vuelven a consultar el fin del evento después de autorizar al actor y antes de preparar cambios. Responden `409` con `El evento ya terminó. No se pueden modificar los integrantes del grupo.` y no modifican grupos, integrantes ni usuarios. Si falta el evento, también se bloquean (`409`, `No se encontró el evento. No se pueden modificar los integrantes del grupo.`). Los permisos de actores ajenos siguen devolviendo `403`.
+On reaching the **date and time** `Event.EndDate` (`ahora >= fin`), nobody can add or remove members: neither Admin, SuperAdmin, nor the assigned coordinator. The server uses its UTC clock converted to **Colombian time (UTC−5, no daylight saving time)**. The stored `EndDate` value is interpreted as local Colombian date/time regardless of its `DateTimeKind`; it is not interpreted as UTC or the server's time zone.
 
-El GET conserva el grupo y los integrantes históricos, agrega `isReadOnly` (por defecto `false`) y `eventEndDate` (fecha/hora colombiana; nullable por compatibilidad) y devuelve candidatos vacíos cuando está bloqueado. La pantalla conserva integrantes y enlaces de retorno, muestra el mensaje de solo lectura y oculta formularios de alta y baja. Recomprueba la fecha al renderizar y en los callbacks, sin temporizadores: si vence mientras está abierta, el siguiente intento no envía una escritura cuando el reloj local ya alcanzó el corte. Si el servidor rechaza porque terminó después de la carga (o cambió la fecha), refresca la lectura y muestra el error sin éxito ni reintento automático. El reloj del navegador y el GET son indicaciones de interfaz, nunca autoridad de seguridad.
+All three writes (individual addition, batch, and removal) query the event end again after authorizing the actor and before preparing changes. They return `409` with `El evento ya terminó. No se pueden modificar los integrantes del grupo.` and do not modify groups, members, or users. A missing event also blocks them (`409`, `No se encontró el evento. No se pueden modificar los integrantes del grupo.`). Unauthorized actors still receive `403`.
 
-No se cambian creación/edición de eventos o grupos, horarios, roles ni asignaciones históricas.
+The GET retains the group and historical members, adds `isReadOnly` (default `false`) and `eventEndDate` (Colombian date/time; nullable for compatibility), and returns no candidates when blocked. The screen retains members and return links, displays the read-only message, and hides addition and removal forms. It rechecks the date during rendering and callbacks, without timers: if the event ends while the screen is open, the next attempt sends no write when the local clock has already reached the cutoff. If the server rejects because the event ended after loading (or the date changed), it refreshes the read and displays the error without success or automatic retry. The browser clock and GET are UI hints, never security authorities.
+
+Event or group creation/editing, schedules, roles, and historical assignments are unchanged.
 
 ## API
 
-| Método y ruta | Resultado |
+| Method and route | Result |
 | --- | --- |
-| `GET /api/workgroups/{groupId}/members` | Datos del grupo/coordinador, integrantes y personas elegibles para agregar. |
-| `POST /api/workgroups/{groupId}/members` | Conserva el alta individual de un `userId` elegible. |
-| `POST /api/workgroups/{groupId}/members/batch` | Agrega toda la selección `userIds` o no agrega nadie; devuelve identificadores y nombres. |
-| `DELETE /api/workgroups/{groupId}/members/{userId}` | Elimina solo la membresía; devuelve `204` sin cuerpo. |
+| `GET /api/workgroups/{groupId}/members` | Group/coordinator data, members, and people eligible to add. |
+| `POST /api/workgroups/{groupId}/members` | Preserves individual addition of an eligible `userId`. |
+| `POST /api/workgroups/{groupId}/members/batch` | Adds the entire `userIds` selection or nobody; returns identifiers and names. |
+| `DELETE /api/workgroups/{groupId}/members/{userId}` | Removes only the membership; returns `204` with no body. |
 
-Cuerpo de alta individual:
+Individual addition body:
 
 ```json
 { "userId": "id-de-la-persona" }
 ```
 
-No se aceptan evento, coordinador ni grafos de usuarios en esta operación. Los datos de las personas se limitan a identificador y nombre completo; no se devuelven credenciales ni datos bancarios. Los errores no modifican la membresía: `400` para una persona no elegible, `403` para quien no administra el grupo, `404` para grupo inexistente y `409` para membresía duplicada. Sin autenticación, ASP.NET rechaza la solicitud con `401`.
+This operation does not accept event, coordinator, or user graphs. People data is limited to identifier and full name; credentials and banking details are not returned. Errors do not modify membership: `400` for an ineligible person, `403` for someone who does not manage the group, `404` for a missing group, and `409` for duplicate membership. Without authentication, ASP.NET rejects the request with `401`.
 
-Las rutas genéricas `POST/PUT /api/workgroups` rechazan escrituras de entidades completas. La creación y edición existentes usan `POST/PUT /api/workgroups/full`, exclusivamente para Admin/SuperAdmin persistidos. `DELETE /api/workgroups/{id}` también verifica ese rol persistido antes de llamar a la eliminación genérica: ni ser coordinador del propio grupo ni presentar una claim Admin permite crear o eliminar grupos. Los rechazos devuelven `403` sin modificar grupos, integrantes ni usuarios; sin autenticación devuelven `401`. Las lecturas administrativas y de integrantes agregan el cupo nullable; la consulta personal no cambia. Las operaciones de integrantes no cambian el nombre, el coordinador ni el evento; tampoco permiten agregar miembros mediante un objeto anidado.
+Generic `POST/PUT /api/workgroups` routes reject full-entity writes. Existing creation and editing use `POST/PUT /api/workgroups/full`, exclusively for persisted Admin/SuperAdmin users. `DELETE /api/workgroups/{id}` also checks that persisted role before calling generic deletion: neither coordinating one's own group nor presenting an Admin claim allows creating or deleting groups. Rejections return `403` without modifying groups, members, or users; without authentication they return `401`. Administrative and member reads add nullable capacity; personal lookup does not change. Member operations do not change the name, coordinator, or event; they also do not allow adding members through a nested object.
 
-## Selección múltiple y eliminación
+## Multiple selection and removal
 
-La pantalla permite seleccionar varias personas (Ctrl/Cmd para ampliar la selección) y ofrece **Eliminar integrante** junto a cada miembro. El servidor aplica las mismas restricciones a ambas rutas de alta:
+The screen allows selecting several people (Ctrl/Cmd to extend the selection) and offers **Eliminar integrante** beside each member. The server applies the same restrictions to both addition routes:
 
-- Excluir candidatos que ya son integrantes o coordinadores de **cualquier grupo del mismo evento**, tanto al consultar como al escribir. Una asignación en otro evento no impide participar aquí. No se promueve automáticamente a un integrante a coordinador ni se elimina su membresía.
-- Seleccionar varias personas y enviar una única solicitud `POST /api/workgroups/{groupId}/members/batch`, con `{ "userIds": ["persona-1", "persona-2"] }`. La ruta individual anterior se conserva.
-- Validar toda la selección antes de guardar: una persona que dejó de ser elegible produce `409` y no se agrega nadie. El mensaje es `Una o más personas ya no son elegibles para este grupo.`. Una selección vacía produce `400`.
-- Eliminar únicamente el vínculo mediante `DELETE /api/workgroups/{groupId}/members/{userId}` (`204` sin cuerpo). Solo Admin/SuperAdmin o el coordinador asignado pueden hacerlo. La persona y sus otras membresías permanecen; después puede agregarse a otro grupo. No hay transferencias automáticas, cambios de rol ni revocaciones implícitas.
-- Refrescar tras escrituras confirmadas y mostrar los rechazos sin anunciar éxito; un `403` oculta los controles.
+- Exclude candidates who are already members or coordinators of **any group in the same event**, both when querying and writing. Assignment in another event does not prevent participation here. A member is not automatically promoted to coordinator, nor is their membership removed.
+- Select several people and send a single `POST /api/workgroups/{groupId}/members/batch` request with `{ "userIds": ["persona-1", "persona-2"] }`. The previous individual route is preserved.
+- Validate the whole selection before saving: a person who is no longer eligible produces `409` and nobody is added. The message is `Una o más personas ya no son elegibles para este grupo.`. An empty selection produces `400`.
+- Remove only the link through `DELETE /api/workgroups/{groupId}/members/{userId}` (`204` with no body). Only Admin/SuperAdmin or the assigned coordinator can do this. The person and their other memberships remain; they can then be added to another group. There are no automatic transfers, role changes, or implicit revocations.
+- Refresh after confirmed writes and display rejections without announcing success; a `403` hides controls.
 
-Un lote con una membresía existente también produce `409` sin agregar a las demás personas. La API valida toda la selección antes de preparar las inserciones y usa un único guardado transaccional de EF Core en SQL Server. La restricción única existente protege contra duplicados simultáneos de la misma membresía `(grupo, persona)`, no contra asignaciones simultáneas entre grupos o roles del evento. El alta individual conserva `409` y `La persona ya pertenece a este grupo.` para una membresía ya existente, incluso histórica; otras personas no elegibles reciben `400` y `Solo se pueden agregar personas aceptadas en este evento.`. La eliminación requiere que exista el grupo y la membresía (`404` si no existen), pero no requiere que la persona siga siendo elegible para un alta.
+A batch containing an existing membership also produces `409` without adding the other people. The API validates the entire selection before preparing inserts and uses a single transactional EF Core save in SQL Server. The existing unique constraint protects against simultaneous duplicates of the same membership `(grupo, persona)`, not simultaneous assignments across the event's groups or roles. Here `(grupo, persona)` is the original literal notation for (group, person). Individual addition retains `409` and `La persona ya pertenece a este grupo.` for an existing membership, including historical membership; other ineligible people receive `400` and `Solo se pueden agregar personas aceptadas en este evento.`. Removal requires the group and membership to exist (`404` if they do not), but does not require the person to remain eligible for addition.
 
-## Verificación local
+## Local verification
 
-Desde la raíz del repositorio:
+From the repository root:
 
 ```bash
-# Desactivar la generación inicial del certificado SDK en el entorno local:
+# Disable initial SDK certificate generation in the local environment:
 export DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --filter 'FullyQualifiedName~WorkGroup' --verbosity minimal
 dotnet test Logistico_WebAPI/LogisticoWebAPI.Test/LogisticoWebAPI.Test.csproj --no-restore --logger 'console;verbosity=minimal'
 dotnet build Logistico_WebAPI/Logistico_WebAPI.sln --no-restore -c Release -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:AnalysisLevel=8.0 -p:CodeAnalysisTreatWarningsAsErrors=true
 ```
 
-`WorkGroupEventEndTests` usa un `TimeProvider` controlado en el servidor HTTP aislado: comprueba el instante anterior, exacto y posterior al corte colombiano, las tres rutas y roles autorizados, lectura histórica, rechazo tras un GET previo al fin y conservación de grupos/integrantes/usuarios por interfaces públicas. Los eventos de fixtures de reglas activas usan fin en 2099 para evitar que el valor predeterminado 0001 los convierta en eventos terminados. Los tests renderizados cubren solo lectura, callbacks antiguos y refresco tras rechazo temporal.
+`WorkGroupEventEndTests` uses a controlled `TimeProvider` in the isolated HTTP server: it checks the instant before, at, and after the Colombian cutoff, all three routes and authorized roles, historical reading, rejection after a GET before event end, and preservation of groups/members/users through public interfaces. Active-rule fixture events use an end in 2099 to prevent the default value 0001 from making them ended events. Rendered tests cover read-only behavior, stale callbacks, and refresh after time-based rejection.
 
-Las pruebas de membresía usan EF Core InMemory, exclusivamente en el proyecto de tests, con una base nueva por caso. Comprueban autorización, aceptación por evento, duplicados, exclusividad entre grupos y roles, participación en otros eventos, conservación de registros históricos y preservación observable tras rechazos mediante las acciones públicas del controlador. Incluyen un servidor HTTP de prueba aislado con autenticación JWT real para comprobar el middleware y las rutas protegidas; no arrancan el `Program` de producción ni `SeedDb`.
+Membership tests use EF Core InMemory, exclusively in the test project, with a fresh database per case. They check authorization, acceptance per event, duplicates, exclusivity across groups and roles, participation in other events, preservation of historical records, and observable preservation after rejections through public controller actions. They include an isolated HTTP test server with real JWT authentication to check middleware and protected routes; they do not start production `Program` or `SeedDb`.
 
-Las pruebas de interfaz renderizan los componentes reales con `HtmlRenderer` y un `IRepository` simulado, sin paquetes de UI adicionales. Comprueban integrantes/candidatos, estados vacío/prohibido, visibilidad por rol y coordinador, conservación de enlaces/filtro/listado y callbacks públicos del formulario (refresco, selección, rechazo, envío simultáneo y respuesta incierta). No son clics ni una comprobación visual en navegador.
+UI tests render the real components with `HtmlRenderer` and a mocked `IRepository`, without additional UI packages. They check members/candidates, empty/forbidden states, visibility by role and coordinator, preservation of links/filter/list, and public form callbacks (refresh, selection, rejection, simultaneous submission, and uncertain response). They are not clicks or visual browser verification.
 
-`WorkGroupCapacityTests` y `WorkGroupCapacityUiTests` cubren creación, permisos persistidos, límites individuales/lotes, edición, null histórico y presentación/callbacks de cupo. `WorkGroupCapacityMigrationTests` genera el SQL de la nueva migración con los servicios EF de SQL Server y un interceptor que prohíbe abrir conexiones; comprueba columna nullable sin default, metadatos y ausencia de operaciones destructivas en Up. No aplica migraciones.
+`WorkGroupCapacityTests` and `WorkGroupCapacityUiTests` cover creation, persisted permissions, individual/batch limits, editing, historical null, and capacity presentation/callbacks. `WorkGroupCapacityMigrationTests` generates SQL for the new migration using SQL Server EF services and an interceptor that prohibits opening connections; it checks the nullable column without a default, metadata, and absence of destructive operations in Up. It does not apply migrations.
 
-No se ejecuta SQL Server en vivo. InMemory no prueba traducción SQL, restricciones ni concurrencia de SQL Server; la integración visual y el comportamiento en un navegador real quedan pendientes de comprobación manual.
+No live SQL Server is run. InMemory does not prove SQL translation, constraints, or SQL Server concurrency; visual integration and behavior in a real browser remain pending manual verification.

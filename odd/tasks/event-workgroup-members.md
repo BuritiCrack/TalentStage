@@ -2,6 +2,8 @@
 Objective: implement the authorized workgroup membership rules and complete existing management UI. Branch: `feat/event-workgroup-members`, base `a9189a704e2ee53b7b18f5f62d48d740a6296758`.
 Delivery: feature-branch-chain (human selected); tracker `feat/event-workgroup-members`, planned cuts backend membership authorization → management UI, with tests/docs alongside each behavior. Forecast 600–900 authored changed lines including tests/docs; no publishing authorized. Checks: test-first focused .NET tests, full suite, Release build, independent security verification and native RDD when enabled; no live database or deployment.
 
+Original-language quotations below are retained as literal historical evidence; recorded outcomes and historical language conventions are unchanged.
+
 ## Specs
 S1. User rules, verbatim: "Revisa lo que se lleva de la funcionalidad de grupos de trabajos para cada evento se pueden crear varios grupos de trabajo pero cada grupo de trabajo solo debe de tener un coordinador a cargo y solo el corrdinador del grupo de trabajo y el admin puede agregar personas al grupo de trabajo, solo se podra agregar a los grupos de trabajo a las personas que esten aceptados en el evento en particular."
 S2. Implementation authorization, verbatim: "Empieza con lo que falta por implementar."

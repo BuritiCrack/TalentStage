@@ -2,6 +2,8 @@
 Objective: implement CI and immutable SHA-addressed candidate artifacts, with deployment explicitly blocked. Branch: `ci/sha-artifact-pipeline` (base `18d81198858e914d76167229588e7f3e3ed26686`).
 Delivery: feature-branch-chain (human selected); tracker `ci/sha-artifact-pipeline`, planned slices `docs/ci-artifact-requirements` → `ci/sha-artifact-rules` → `ci/sha-artifact-workflow`; 634 implementation changed lines plus original specification/tracking. Checks: deterministic workflow/helper tests, .NET build/test/publish, independent verification; no production execution.
 
+Original-language quotations below are retained as literal historical evidence; recorded outcomes and historical language conventions are unchanged.
+
 ## Specs
 S1. Original request: "Implementa la estrategia que esta en D:\jmbur\Documents\Visual Studio Proyects\Logistica_WebAPI\Logistico_WebAPI\Docs respetando los requisitos, omite el punto 7.1. Seguridad y control de concurrencia."
 S2. Scope decision: "Aun no lo he decidido debido a que la app esta en etapa temprana de desarrollo, asi de momento solo implementa el ci y artefactos por SHA, dejando el despliegue explícitamente bloqueado hasta definirlo."

@@ -2,6 +2,8 @@
 Objective: extend the manually tested membership feature with six requested capabilities. Base: cd9d569 on feat/event-workgroup-ui; previous feature pushed successfully to origin/feat/event-workgroup-ui before new edits.
 Delivery: uncommitted changes only until explicit human authorization for EACH commit; no further push, PR, merge, deployment or database migration. Forecast 1,000–1,800 authored lines including tests/docs; two cohesive implementation units, not one oversized undifferentiated change.
 
+Original-language quotations below are retained as literal historical evidence; recorded outcomes and historical language conventions are unchanged.
+
 ## Specs
 S1. "1. Si un user ya es corrdinador de un grupo de trabajo no puede aparecer en la lista de elegibles para otro grupo de trabajo." Correction, verbatim: "Ya veo una falla de entrada, el usuario de tipo coordinador que esta como coordinador de un grupo de trabajo tambien esta aparciendo en la lista de users que puedo agregar como integrante del grupo, si ya es coodinador de un grupo no puede aparecer en ninguna lista ni para ser miembro de otro grupo." Exclude coordinators from their own group too, within the previously selected same-event scope S8.
 S2. "2. Agrega la funcionalidad para poder agregar a varias personas a la vez a los grupos de trabajo, esto para que el proceso sea mas agil."

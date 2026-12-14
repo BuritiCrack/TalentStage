@@ -2,6 +2,8 @@
 Objective: model groups as operational areas and enforce one assignment per person per event, whether coordinator or member.
 Delivery: preserve existing local edits; no commit, push, database migration, automatic reassignment or cleanup authorized. Prior RDD remains unresolved; no reviewer replay or replacement start.
 
+Original-language quotations below are retained as literal historical evidence; recorded outcomes and historical language conventions are unchanged.
+
 ## Specs
 S1. Business intent and correction, verbatim: "En un evento hay diferentes areas que cubrir, por ejemplo que un coordinador se encargue del requiso de las personas en la entrada, otra de el perimetro, ingreso a arena o estadio, gramilla del estadio, ubicacion de las personas, etc.. por eso mismo una persona que ya fue seleccionada solo puede pertenecer a un solo grupo de trabajo y ahora mismo estan pasando dos cosas 1. el coordinador despues de estar asignado a un grupo me esta apareciendo en la lista de elegibles para otro grupo, lo mismo con los usuarios normales. Revisa la funcionalidad y corrige esto."
 S2. Requested design record, verbatim: "Quiero que revisemos bien el diseño de esta funcionalidad y las anotes en un archivo .md para llevar registro de lo que vamos haciendo. Sabes cual es el objetivo de la funcionalidad de los grupos de trabajo?"
