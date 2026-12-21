@@ -65,6 +65,12 @@ namespace LogisticoWebAPI.Backend.Migrations
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("float");
+
                     b.Property<string>("MealType")
                         .IsRequired()
                         .HasMaxLength(50)
