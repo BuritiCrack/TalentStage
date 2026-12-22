@@ -5,6 +5,7 @@ using LogisticoWebAPI.Shared.DTOs;
 using LogisticoWebAPI.Frontend.Helpers;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace LogisticoWebAPI.Frontend.Shared;
@@ -82,10 +83,12 @@ public partial class EventLocation
             if (disposed) await ReleaseMap();
             else if (version != generation || !ShowMap) await InvokeAsync(StateHasChanged);
         }
-        catch (JSException)
+        catch (JSException exception)
         {
             if (!disposed)
             {
+                var logger = Services.GetService(typeof(ILogger<EventLocation>)) as ILogger<EventLocation>;
+                logger?.LogError(exception, "The event map could not be loaded or updated.");
                 failed = true;
                 status = "No se pudo cargar el mapa. Conserva el lugar escrito o consulta con el organizador; Cómo llegar sigue disponible si hay un punto confirmado.";
                 await InvokeAsync(StateHasChanged);
