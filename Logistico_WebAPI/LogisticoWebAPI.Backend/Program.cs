@@ -65,6 +65,15 @@ namespace LogisticoWebAPI.Backend
                 x.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles);
             builder.Services.AddEndpointsApiExplorer();
 
+            // Hosting request-start logs include query strings; do not record private place searches.
+            builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+            builder.Services.Configure<Services.EventLocationSearchOptions>(builder.Configuration.GetSection("EventLocationSearch"));
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddHttpClient("EventLocationSearch", client => client.Timeout = Timeout.InfiniteTimeSpan)
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+                .RemoveAllLoggers(); // Provider URLs contain private user queries.
+            builder.Services.AddSingleton<Services.IEventLocationSearch, Services.EventLocationSearch>();
+
             builder.Services.AddSwaggerGen(c =>
             {
                 c.SwaggerDoc("v1", new OpenApiInfo
