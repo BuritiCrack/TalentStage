@@ -54,6 +54,8 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
                 Id = newEvent.Id,
                 Name = newEvent.Name,
                 Place = newEvent.Place,
+                Latitude = newEvent.Latitude,
+                Longitude = newEvent.Longitude,
                 Description = newEvent.Description,
                 StartDate = newEvent.StartDate,
                 EndDate = newEvent.EndDate,
@@ -85,7 +87,7 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
                 ShowConfirmButton = false,
                 Timer = 3000
             });
-            await toas.FireAsync(message:"Evento actualizado con éxito");
+            await toas.FireAsync(message:"Evento actualizado con Ã©xito");
         }
 
         private void Return()
