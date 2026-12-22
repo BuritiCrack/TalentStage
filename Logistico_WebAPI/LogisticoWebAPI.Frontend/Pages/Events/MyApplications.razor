@@ -32,7 +32,7 @@ else
     <div class="row">
         @foreach (var application in Applications!)
         {
-            <div class="col-md-6 mb-4">
+            <div class="col-md-6 mb-4" @key="application.EventId">
                 <div class="card h-100">
                     @if (!string.IsNullOrEmpty(application.Event?.Photo))
                     {
@@ -58,6 +58,8 @@ else
                                 </div>
                             </div>
                             
+                            <EventLocation Latitude="application.Event?.Latitude" Longitude="application.Event?.Longitude" />
+
                             <div class="row mb-2">
                                 <div class="col">
                                     <small class="text-muted">
