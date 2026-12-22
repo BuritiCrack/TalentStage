@@ -1,0 +1,51 @@
+@implements IAsyncDisposable
+
+<div class="event-location mb-3">
+    @if (Editable)
+    {
+        <label class="form-label" for="@(mapId + "-place")">Lugar o dirección del evento</label>
+        <div class="input-group">
+            <input @ref="placeElement" id="@(mapId + "-place")" class="form-control" type="search"
+                   form="@(mapId + "-search-form")" maxlength="100" value="@Place" @oninput="PlaceInput"
+                   placeholder="Ej.: estadio atanacio girardot o calle tal # 23 - 45" aria-describedby="@(mapId + "-help")" />
+            <button type="button" class="btn btn-outline-primary" @onclick="Search">Buscar</button>
+        </div>
+        <small id="@(mapId + "-help")" class="d-block text-muted">Busca solo al pulsar Buscar o Enter. No incluyas datos personales ni confidenciales. El lugar escrito se conserva.</small>
+        <button type="button" class="btn btn-outline-secondary" @onclick="Clear">Quitar punto</button>
+        @if (results.Count > 0)
+        {
+            <p>Elige un resultado y comprueba el punto en el mapa; la dirección puede ser aproximada.</p>
+            <ul class="location-results list-unstyled" aria-label="Resultados de lugares">
+                @foreach (var result in results)
+                {
+                    <li><button type="button" class="btn btn-outline-primary text-start" @onclick="() => Select(result)">@result.Label</button></li>
+                }
+            </ul>
+        }
+        <small class="d-block text-muted">Búsqueda: Nominatim · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>. Servicio de mejor esfuerzo, sin garantía de precisión.</small>
+        <p role="status" class="text-muted">@searchStatus</p>
+        <p>Haz clic en el mapa o arrastra el marcador para ajustar el punto. La dirección escrita no cambia.</p>
+    }
+    @if (NavigationUrl is { } url)
+    {
+        <p class="mb-2">Punto confirmado</p>
+        <a class="btn btn-outline-primary" href="@url" target="_blank" rel="noopener noreferrer">Cómo llegar</a>
+        <small class="d-block text-muted">Abre Google Maps en otra pestaña.</small>
+    }
+    else
+    {
+        <p class="text-muted">Sin punto confirmado. Consulta el lugar escrito con el organizador; Cómo llegar no está disponible.</p>
+    }
+    @if (!Editable && NavigationUrl is not null)
+    {
+        <button type="button" class="btn btn-outline-secondary" aria-expanded="@expanded" aria-controls="@mapId" @onclick="() => expanded = !expanded">
+            @(expanded ? "Ocultar ubicación" : "Ver ubicación")
+        </button>
+    }
+    @if (ShowMap)
+    {
+        <div id="@mapId" @ref="mapElement" class="location-map mt-2" role="region" aria-label="Mapa de ubicación del evento"></div>
+        <small class="text-muted">Mapa externo de OpenStreetMap. Al abrirlo se solicitan imágenes al proveedor.</small>
+    }
+    <p role="status" class="text-muted">@status</p>
+</div>
