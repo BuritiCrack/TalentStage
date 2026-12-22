@@ -22,7 +22,7 @@
 
             </div>
 
-            <EventLocation @key="EventDTO" Editable="true" Place="EventDTO.Place" PlaceChanged="PlaceChanged" Latitude="EventDTO.Latitude" Longitude="EventDTO.Longitude" Changed="LocationChanged" />
+            <EventLocation @key="EventDTO" Editable="true" Place="@EventDTO.Place" PlaceChanged="PlaceChanged" Latitude="EventDTO.Latitude" Longitude="EventDTO.Longitude" Changed="LocationChanged" />
             <ValidationMessage For="@(() => EventDTO.Place)" />
             <ValidationMessage For="@(() => EventDTO.Latitude)" />
             <ValidationMessage For="@(() => EventDTO.Longitude)" />

@@ -1,6 +1,6 @@
 // Leaflet is loaded locally by index.html; adapter injection keeps tests tile/network-free.
 export function mount(element, callback, options) {
-    return DotNet.createJSObjectReference(create(element, callback, options));
+    return create(element, callback, options);
 }
 
 // The input has no event-form owner, so Enter cannot submit an event even if map loading fails.
@@ -11,7 +11,7 @@ export function bindSearch(element, callback) {
         Promise.resolve(callback.invokeMethodAsync('SearchRequested', element.value)).catch(() => {});
     };
     element.addEventListener('keydown', keydown);
-    return DotNet.createJSObjectReference({ dispose() { element.removeEventListener('keydown', keydown); } });
+    return { dispose() { element.removeEventListener('keydown', keydown); } };
 }
 
 export function create(element, callback, options, L = globalThis.L) {
