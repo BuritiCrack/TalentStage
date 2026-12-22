@@ -90,15 +90,33 @@ public class EventLocationFrontendTests
     [TestMethod]
     public async Task JavaScriptFailureLeavesHumanAddressAndSpanishStatus()
     {
-        await using var renderer = NewRenderer(new MapJs { Fail = true });
+        // Arrange: capture the standard logger without changing the failing JS fake.
+        var logs = new MapLogProvider();
+        var changes = 0;
+        await using var renderer = NewRenderer(new MapJs { Fail = true }, logs: logs);
         await renderer.Dispatcher.InvokeAsync(async () =>
         {
-            await renderer.Start(new EventLocation(), new() { ["Editable"] = true });
-            StringAssert.Contains(renderer.Text(), "No se pudo cargar el mapa");
+            // Act: render with an existing address and confirmed point.
+            await renderer.Start(new EventLocation(), new() { ["Editable"] = true,
+                ["Place"] = "Entrada norte", ["Latitude"] = 4.6, ["Longitude"] = -74d,
+                ["Changed"] = EventCallback.Factory.Create<EventLocationPoint>(new object(), (EventLocationPoint _) => changes++) });
+
+            // Assert: diagnostics retain the original exception, never exposing it in the UI.
+            StringAssert.Contains(renderer.Text(), "No se pudo cargar el mapa. Conserva el lugar escrito o consulta con el organizador; Cómo llegar sigue disponible si hay un punto confirmado.");
+            Assert.AreEqual("Entrada norte", renderer.SearchInputValue());
+            StringAssert.Contains(renderer.Text(), "destination=4.6%2C-74");
             StringAssert.Contains(renderer.Text(), "Lugar o dirección");
             StringAssert.Contains(renderer.Text(), "Buscar");
             Assert.IsFalse(renderer.Text().Contains("Latitud"));
             Assert.IsFalse(renderer.Text().Contains("Longitud"));
+            Assert.IsFalse(renderer.Text().Contains("offline"));
+            Assert.AreEqual(0, changes);
+            var entry = logs.Entries.Single(e => e.Category == typeof(EventLocation).FullName);
+            Assert.AreEqual(LogLevel.Error, entry.Level);
+            Assert.AreEqual("The event map could not be loaded or updated.", entry.Message);
+            Assert.IsInstanceOfType<JSException>(entry.Exception);
+            Assert.AreEqual("offline", entry.Exception!.Message);
+            StringAssert.Contains(entry.Exception.StackTrace!, "MapJs.InvokeAsync");
         });
     }
 
@@ -261,6 +279,109 @@ public class EventLocationFrontendTests
         });
     }
 
+    [DataTestMethod]
+    [DataRow("", 0, null, null)]
+    [DataRow("Entrada norte", 3, 4.6, -74d)]
+    public async Task SharedFormPlaceInputDisplaysModelAndRetainsTypingAcrossParentRenders(
+        string place, int id, double? latitude, double? longitude)
+    {
+        // Arrange: exercise the real create/edit form, not an isolated picker.
+        await using var renderer = NewRenderer(new MapJs());
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var dto = new EventDTO { Id = id, Name = "Evento", Place = place,
+                Latitude = latitude, Longitude = longitude };
+            await renderer.StartForm(dto);
+            var context = renderer.Components<EditForm>().Single().EditContext!;
+            Assert.AreEqual(place, renderer.SearchInputValue());
+            Assert.AreEqual(place, renderer.Components<EventLocation>().Single().Place);
+            Assert.IsFalse(context.IsModified());
+
+            foreach (var typed in new[] { "estadio atanacio girardot", "calle tal # 23 - 45" })
+            {
+                // Act: dispatch the rendered search input's actual oninput callback.
+                await renderer.Input(0, typed);
+
+                // Assert: both the callback render and later parent render retain the text and pin.
+                Assert.AreEqual(typed, dto.Place);
+                Assert.AreEqual(typed, renderer.SearchInputValue());
+                Assert.AreEqual(typed, renderer.Components<EventLocation>().Single().Place);
+                await renderer.RerenderForm(dto);
+                Assert.AreEqual(typed, dto.Place);
+                Assert.AreEqual(typed, renderer.SearchInputValue());
+                var picker = renderer.Components<EventLocation>().Single();
+                Assert.AreEqual(typed, picker.Place);
+                Assert.AreEqual(latitude, dto.Latitude);
+                Assert.AreEqual(longitude, dto.Longitude);
+                Assert.AreEqual(latitude, picker.Latitude);
+                Assert.AreEqual(longitude, picker.Longitude);
+                if (latitude.HasValue) StringAssert.Contains(renderer.Text(), "destination=4.6%2C-74");
+                else Assert.IsFalse(renderer.Text().Contains("maps/dir"));
+                Assert.AreSame(context, renderer.Components<EditForm>().Single().EditContext);
+                Assert.IsTrue(context.IsModified(context.Field(nameof(dto.Place))));
+                Assert.IsFalse(context.IsModified(context.Field(nameof(dto.Latitude))));
+                Assert.IsFalse(context.IsModified(context.Field(nameof(dto.Longitude))));
+            }
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(null, null)]
+    [DataRow(4.6, -74d)]
+    public async Task SharedFormSearchResultSelectionSendsConfirmedCoordinatesToMap(double? latitude, double? longitude)
+    {
+        // Arrange: use the real parent and the rendered input/search/result handlers.
+        const string query = "estadio atanacio girardot";
+        var provider = new SearchProvider();
+        var js = new MapJs();
+        await using var renderer = NewRenderer(js, http: new HttpClient(provider) { BaseAddress = new Uri("https://app.example/") });
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var dto = new EventDTO { Name = "Evento", Place = "Entrada norte", Latitude = latitude, Longitude = longitude };
+            await renderer.StartForm(dto);
+            var context = renderer.Components<EditForm>().Single().EditContext!;
+            Assert.AreEqual(new EventLocationPoint(latitude, longitude), js.VisiblePoint);
+            await renderer.Input(0, query);
+            Assert.AreEqual(0, provider.Calls, "Typing must not search.");
+            await renderer.Click();
+            Assert.AreEqual(1, provider.Calls);
+            StringAssert.Contains(renderer.Text(), provider.Label);
+            Assert.AreEqual(latitude, dto.Latitude, "Buscar must not automatically select a result.");
+            Assert.AreEqual(longitude, dto.Longitude);
+            Assert.AreEqual(new EventLocationPoint(latitude, longitude), js.VisiblePoint);
+
+            // Act: click the result button, rather than invoking Changed/Select directly.
+            await renderer.Click(2);
+
+            // Assert: DTO, navigation, and the production mount/set coordinate contract agree.
+            Assert.AreEqual(6.2, dto.Latitude);
+            Assert.AreEqual(-75.5, dto.Longitude);
+            Assert.AreEqual(new EventLocationPoint(6.2, -75.5), js.VisiblePoint);
+            Assert.AreEqual(new EventLocationPoint(6.2, -75.5), js.MapPoints.Last());
+            StringAssert.Contains(renderer.Text(), "Punto confirmado");
+            Assert.IsFalse(renderer.Text().Contains("No se pudo cargar el mapa"), "Selection must not enter the JSException fallback.");
+            StringAssert.Contains(renderer.Text(), "destination=6.2%2C-75.5");
+            Assert.AreEqual(query, dto.Place);
+            Assert.AreEqual(query, renderer.SearchInputValue());
+            Assert.IsTrue(context.IsModified(context.Field(nameof(dto.Place))));
+            Assert.IsTrue(context.IsModified(context.Field(nameof(dto.Latitude))));
+            Assert.IsTrue(context.IsModified(context.Field(nameof(dto.Longitude))));
+            await renderer.RerenderForm(dto);
+            Assert.AreSame(context, renderer.Components<EditForm>().Single().EditContext);
+            Assert.AreEqual(new EventLocationPoint(6.2, -75.5), js.VisiblePoint);
+
+            // Preserve the current map callback boundary after selecting a search result.
+            await renderer.Components<EventLocation>().Single().PointChanged(js.Generation, 6.3, -75.6);
+            Assert.AreEqual(6.3, dto.Latitude);
+            Assert.AreEqual(-75.6, dto.Longitude);
+            Assert.AreEqual(new EventLocationPoint(6.3, -75.6), js.VisiblePoint);
+            StringAssert.Contains(renderer.Text(), "destination=6.3%2C-75.6");
+            Assert.AreEqual(query, dto.Place);
+            Assert.AreEqual(query, renderer.SearchInputValue());
+            Assert.IsTrue(context.IsModified());
+        });
+    }
+
     [TestMethod]
     public async Task SharedFormSelectionMarksBothFieldsDirtyAndPreservesOtherFieldsAcrossParentRenders()
     {
@@ -319,16 +440,33 @@ public class EventLocationFrontendTests
         });
     }
 
-    private static MapRenderer NewRenderer(MapJs js, IRepository? repository = null, HttpClient? http = null)
+    private static MapRenderer NewRenderer(MapJs js, IRepository? repository = null, HttpClient? http = null, ILoggerProvider? logs = null)
     {
         var collection = new ServiceCollection().AddLogging().AddSingleton<IJSRuntime>(js)
             .AddSingleton<NavigationManager>(new MapNavigation())
             .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        if (logs is not null) collection.AddLogging(logging => logging.AddProvider(logs));
         if (repository is not null) collection.AddSingleton(repository);
         if (http is not null) collection.AddSingleton(http);
         collection.AddSweetAlert2();
         var services = collection.BuildServiceProvider();
         return new MapRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    }
+
+    private sealed class MapLogProvider : ILoggerProvider
+    {
+        public List<(string Category, LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+        public ILogger CreateLogger(string categoryName) => new MapLogger(this, categoryName);
+        public void Dispose() { }
+
+        private sealed class MapLogger(MapLogProvider owner, string category) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+                Func<TState, Exception?, string> formatter) =>
+                owner.Entries.Add((category, logLevel, formatter(state, exception), exception));
+        }
     }
 
 #pragma warning disable BL0006
@@ -374,6 +512,11 @@ public class EventLocationFrontendTests
         public string Text() => string.Join(" ", Frames(root)
             .Select(f => f.FrameType switch { RenderTreeFrameType.Text => f.TextContent, RenderTreeFrameType.Markup => f.MarkupContent,
                 RenderTreeFrameType.Attribute => f.AttributeValue?.ToString(), _ => "" }));
+        public string? SearchInputValue() => Frames(root)
+            .SkipWhile(f => f.FrameType != RenderTreeFrameType.Attribute || f.AttributeName != "type" ||
+                !Equals(f.AttributeValue, "search"))
+            .TakeWhile(f => f.FrameType == RenderTreeFrameType.Attribute)
+            .Single(f => f.AttributeName == "value").AttributeValue?.ToString();
         public Task Click(int index = 0) => Dispatch("onclick", index, new MouseEventArgs());
         public Task Input(int index, string value) => Dispatch("oninput", index, new ChangeEventArgs { Value = value });
         private Task Dispatch(string name, int index, EventArgs args)
@@ -422,26 +565,76 @@ public class EventLocationFrontendTests
         public Task<HttpResponseWrapper<object>> DeleteAsync<T>(string url) => throw new NotSupportedException();
     }
 
-    private sealed class MapJs : IJSRuntime, IJSObjectReference
+    private sealed class MapJs : IJSRuntime
     {
         public bool Created, Disposed, Fail;
         public int Generation;
+        public readonly List<EventLocationPoint> MapPoints = [];
+        public EventLocationPoint VisiblePoint = new(null, null);
         public TaskCompletionSource? Pending;
+        private bool containerInUse;
+
         public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
         {
             if (Fail) throw new JSException("offline");
-            if (identifier == "mount")
-            {
-                Created = true;
-                var options = args![2]!;
-                Generation = (int)options.GetType().GetProperty("generation")!.GetValue(options)!;
-                if (Pending is not null) return new ValueTask<T>(WaitForCreation<T>());
-            }
-            if (identifier == "dispose") Disposed = true;
-            return ValueTask.FromResult(identifier is "import" or "mount" or "bindSearch" ? (T)(object)this : default!);
+            // The real EventForm also renders an unrelated Blazor InputFile.
+            if (identifier == "Blazor._internal.InputFile.init") return ValueTask.FromResult(default(T)!);
+            Assert.AreEqual("import", identifier, "Only the runtime imports map modules.");
+            return ValueTask.FromResult((T)(object)new Handle(this, "module"));
         }
-        private async Task<T> WaitForCreation<T>() { await Pending!.Task; return (T)(object)this; }
+
+        private void RecordPoint(double? latitude, double? longitude)
+        {
+            VisiblePoint = new EventLocationPoint(latitude, longitude);
+            MapPoints.Add(VisiblePoint);
+        }
+
+        // Separate module, search and map objects match createJSObjectReference, not a singleton.
+        // Model Leaflet's occupied-container guard; this is not a browser DOM implementation.
+        private sealed class Handle(MapJs owner, string kind) : IJSObjectReference
+        {
+            private bool released, disposed;
+            public async ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+            {
+                Assert.IsFalse(released, "A released JS object reference cannot be invoked.");
+                if (kind == "module")
+                {
+                    if (identifier == "bindSearch") return (T)(object)new Handle(owner, "search");
+                    Assert.AreEqual("mount", identifier);
+                    if (owner.containerInUse) throw new JSException("Map container is already initialized.");
+                    owner.containerInUse = true;
+                    owner.Created = true;
+                    var options = args![2]!;
+                    owner.Generation = (int)options.GetType().GetProperty("generation")!.GetValue(options)!;
+                    owner.RecordPoint((double?)options.GetType().GetProperty("latitude")!.GetValue(options),
+                        (double?)options.GetType().GetProperty("longitude")!.GetValue(options));
+                    var map = new Handle(owner, "map");
+                    if (owner.Pending is not null) await owner.Pending.Task;
+                    return (T)(object)map;
+                }
+                if (identifier == "set" && kind == "map")
+                {
+                    Assert.IsFalse(disposed);
+                    Assert.AreEqual(2, args!.Length, "The production JS handle accepts set(latitude, longitude).");
+                    owner.RecordPoint((double?)args[0], (double?)args[1]);
+                }
+                else
+                {
+                    Assert.AreEqual("dispose", identifier, "Map/search handles expose no module methods.");
+                    if (!disposed && kind == "map")
+                    {
+                        owner.Disposed = true;
+                        owner.containerInUse = false;
+                        owner.VisiblePoint = new(null, null);
+                    }
+                    disposed = true;
+                }
+                return default!;
+            }
+            public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken token, object?[]? args) => InvokeAsync<T>(identifier, args);
+            public ValueTask DisposeAsync() { released = true; return ValueTask.CompletedTask; }
+        }
+
         public ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken token, object?[]? args) => InvokeAsync<T>(identifier, args);
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

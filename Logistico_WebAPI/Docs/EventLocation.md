@@ -89,6 +89,39 @@ El lugar escrito y el enlace de navegación siguen disponibles; la búsqueda y s
 botones de selección permiten confirmar un resultado con teclado aunque falle el mapa. No se
 inyecta contenido de eventos o usuarios en HTML de Leaflet ni se crean popups.
 
+### Diagnosticar un fallo del mapa (S21)
+
+Si aparece el fallback, reinicia/recarga la aplicación, selecciona un resultado y
+busca en la consola del navegador la entrada de error de `EventLocation` con el
+prefijo `The event map could not be loaded or updated.` Copia esa entrada con su
+excepción para diagnosticarla; la interfaz conserva el mensaje genérico en español.
+Se usa el logger estándar de Blazor WebAssembly, sin añadir datos del lugar,
+consulta, coordenadas ni URL del proveedor al mensaje.
+
+Los bloqueos CSP de fuentes del depurador .NET (`debug.ts`, `invoke-js.ts`,
+`invoke-cs.ts` en `raw.githubusercontent.com`) no identifican la causa del fallo de
+Leaflet. No cambies la CSP para intentar resolverlo. Se conserva este registro diagnóstico.
+
+### Contrato de referencias JS corregido (T16, S22)
+
+El error observado `Could not find 'dispose' ('dispose' was undefined).` ocurría
+al liberar el mapa antes de reconstruirlo con el resultado seleccionado. `mount`
+y `bindSearch` devolvían un token creado con `DotNet.createJSObjectReference`;
+.NET volvía a envolver ese token, por lo que `dispose` se buscaba en el token y
+no en el objeto original. Ahora ambos exports devuelven directamente sus objetos
+con métodos, dejando una única conversión al framework.
+
+En [.NET 8.0.33, Microsoft.JSInterop.ts](https://github.com/dotnet/aspnetcore/blob/v8.0.33/src/JSInterop/Microsoft.JSInterop.JS/src/src/Microsoft.JSInterop.ts#L652-L658),
+`createJSCallResult` convierte un retorno `JSObjectReference` mediante
+`createJSObjectReference(returnValue)`. Los tests reproducen esa conversión con
+tokens `{ __jsObjectId: id }` y comprueban la liberación del mapa, su reemplazo
+con las coordenadas elegidas y la retirada del listener de búsqueda. No cambian
+la selección, clic/arrastre, generaciones, proveedor ni fallback.
+
+La aceptación visual posterior a esta corrección sigue pendiente: recarga sin
+caché, selecciona un resultado y comprueba que el marcador aparece o cambia de
+punto sin el error de `dispose`. Los tests no constituyen esa prueba en navegador.
+
 ## Proveedor, privacidad y operación
 
 Leaflet dibuja mapas, pero no provee imágenes, búsqueda de direcciones ni rutas.
