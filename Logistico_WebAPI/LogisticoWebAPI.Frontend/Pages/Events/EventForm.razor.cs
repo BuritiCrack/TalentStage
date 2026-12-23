@@ -25,13 +25,30 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
 
         protected override void OnParametersSet()
         {
-            editContext = new EditContext(EventDTO);
+            if (!ReferenceEquals(editContext.Model, EventDTO))
+                editContext = new EditContext(EventDTO);
 
             if (!string.IsNullOrEmpty(EventDTO.Photo) &&
                 (EventDTO.Photo.StartsWith("http://") || EventDTO.Photo.StartsWith("https://")))
             {
                 imageUrl = EventDTO.Photo;
             }
+        }
+
+        private void PlaceChanged(string place)
+        {
+            if (EventDTO.Place == place) return;
+            EventDTO.Place = place;
+            editContext.NotifyFieldChanged(new FieldIdentifier(EventDTO, nameof(EventDTO.Place)));
+        }
+
+        private void LocationChanged(LogisticoWebAPI.Frontend.Helpers.EventLocationPoint point)
+        {
+            if (EventDTO.Latitude == point.Latitude && EventDTO.Longitude == point.Longitude) return;
+            EventDTO.Latitude = point.Latitude;
+            EventDTO.Longitude = point.Longitude;
+            editContext.NotifyFieldChanged(new FieldIdentifier(EventDTO, nameof(EventDTO.Latitude)));
+            editContext.NotifyFieldChanged(new FieldIdentifier(EventDTO, nameof(EventDTO.Longitude)));
         }
 
         private void ImageSelected(string imageBase64)
@@ -52,7 +69,7 @@ namespace LogisticoWebAPI.Frontend.Pages.Events
             var result = await SweetAlertService.FireAsync(new SweetAlertOptions
             {
                 Title = "Confirmacion",
-                Text = "¿Deseas abandonar la página y perder los cambios?",
+                Text = "Â¿Deseas abandonar la pÃ¡gina y perder los cambios?",
                 Icon = SweetAlertIcon.Question,
                 ShowCancelButton = true
             });

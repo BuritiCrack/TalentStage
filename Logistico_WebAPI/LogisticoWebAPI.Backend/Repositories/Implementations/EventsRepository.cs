@@ -66,6 +66,8 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
                 {
                     Name = eventDTO.Name,
                     Place = eventDTO.Place,
+                    Latitude = eventDTO.Latitude,
+                    Longitude = eventDTO.Longitude,
                     Description = eventDTO.Description,
                     StartDate = eventDTO.StartDate,
                     EndDate = eventDTO.EndDate,
@@ -160,6 +162,8 @@ namespace LogisticoWebAPI.Backend.Repositories.Implementations
 
                 eventInfo.Name = eventDTO.Name;
                 eventInfo.Place = eventDTO.Place;
+                eventInfo.Latitude = eventDTO.Latitude;
+                eventInfo.Longitude = eventDTO.Longitude;
                 eventInfo.StartDate = eventDTO.StartDate;
                 eventInfo.EndDate = eventDTO.EndDate;
                 eventInfo.PaymentDate = eventDTO.PaymentDate.Date;
