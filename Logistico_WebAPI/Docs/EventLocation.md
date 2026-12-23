@@ -174,7 +174,14 @@ lista/etiquetas y coordenadas finitas dentro de rango antes de cachear.
 
 El servicio singleton serializa **todas** las consultas y separa el inicio de las
 llamadas externas al menos un segundo con reloj monotónico, incluso después de
-un fallo. Caché en memoria de hasta 128 consultas durante 10 minutos, normalizadas
+un fallo o cancelación durante el envío. Para no confundir una marca anterior al
+envío con el inicio real del proveedor, espera conservadoramente un segundo desde
+la finalización del intento anterior (incluida la lectura de respuesta). Redondea
+las esperas fraccionarias hacia arriba y vuelve a comprobar el plazo monotónico
+tras cada espera; no depende de la precisión de un único temporizador. Esto puede
+reducir la frecuencia por debajo de una llamada por segundo; no hay SLA de latencia.
+Los aciertos de caché, duplicados y cancelaciones antes de enviar no consumen otro
+turno ni reinician ese plazo. Caché en memoria de hasta 128 consultas durante 10 minutos, normalizadas
 por espacios exteriores/mayúsculas; incluye resultados vacíos válidos. Una segunda
 comprobación dentro de la cola evita llamadas duplicadas concurrentes.
 **Se requiere UNA instancia de backend para este límite de aplicación.** Varias
