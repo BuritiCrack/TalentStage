@@ -12,7 +12,7 @@ public sealed class EventLocationSearch(IHttpClientFactory clients, IOptionsMoni
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly Dictionary<string, CacheEntry> cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object cacheLock = new();
-    private long? lastStart;
+    private long? lastAttemptCompleted;
     private sealed record CacheEntry(long Created, IReadOnlyList<EventLocationResultDTO> Results);
 
     public async Task<IReadOnlyList<EventLocationResultDTO>> SearchAsync(string query, CancellationToken cancellationToken)
@@ -27,14 +27,21 @@ public sealed class EventLocationSearch(IHttpClientFactory clients, IOptionsMoni
         var key = provider.AbsoluteUri + "|" + query;
         if (Cached(key) is { } cached) return cached;
         await gate.WaitAsync(cancellationToken);
+        var attempted = false;
         try
         {
             if (Cached(key) is { } duplicate) return duplicate;
-            // Monotonic start-to-start spacing also survives failed/cancelled outbound requests.
-            if (lastStart is { } start)
+            // Completion is no earlier than the actual outbound start, unlike a pre-dispatch
+            // timestamp. Conservatively cool down after every attempt, including failure/cancellation.
+            if (lastAttemptCompleted is { } completed)
             {
-                var remaining = TimeSpan.FromSeconds(1) - clock.GetElapsedTime(start);
-                if (remaining > TimeSpan.Zero) await Task.Delay(remaining, clock, cancellationToken);
+                TimeSpan remaining;
+                while ((remaining = TimeSpan.FromSeconds(1) - clock.GetElapsedTime(completed)) > TimeSpan.Zero)
+                {
+                    // .NET 8 delays truncate fractional milliseconds. Round up to avoid zero-delay
+                    // spinning, and recheck the monotonic deadline rather than trusting a timer wakeup.
+                    await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(remaining.TotalMilliseconds)), clock, cancellationToken);
+                }
             }
             cancellationToken.ThrowIfCancellationRequested();
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8), clock);
@@ -44,7 +51,7 @@ public sealed class EventLocationSearch(IHttpClientFactory clients, IOptionsMoni
                 provider.AbsoluteUri + "?q=" + Uri.EscapeDataString(query) + "&format=jsonv2&limit=5&accept-language=es");
             request.Headers.UserAgent.ParseAdd("LogisticoWebAPI/1.0 (event-place-search)");
             request.Headers.Accept.ParseAdd("application/json");
-            lastStart = clock.GetTimestamp();
+            attempted = true;
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
             response.EnsureSuccessStatusCode();
             await using var stream = await response.Content.ReadAsStreamAsync(linked.Token);
@@ -65,7 +72,11 @@ public sealed class EventLocationSearch(IHttpClientFactory clients, IOptionsMoni
             }
             return results;
         }
-        finally { gate.Release(); }
+        finally
+        {
+            if (attempted) lastAttemptCompleted = clock.GetTimestamp();
+            gate.Release();
+        }
     }
 
     private IReadOnlyList<EventLocationResultDTO>? Cached(string key)

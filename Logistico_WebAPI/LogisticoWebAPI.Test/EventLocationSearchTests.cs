@@ -70,7 +70,49 @@ public class EventLocationSearchTests
         await Task.WhenAll(second, duplicate, third);
         Assert.AreEqual(3, handler.Requests.Count);
         for (var i = 1; i < handler.Requests.Count; i++)
-            Assert.IsTrue(TimeProvider.System.GetElapsedTime(handler.Requests[i - 1].Start, handler.Requests[i].Start) >= TimeSpan.FromSeconds(1));
+        {
+            var elapsed = TimeProvider.System.GetElapsedTime(handler.Requests[i - 1].Start, handler.Requests[i].Start);
+            Assert.IsTrue(elapsed >= TimeSpan.FromSeconds(1), $"Provider starts separated by {elapsed.Ticks} ticks ({elapsed.TotalMilliseconds:R} ms).");
+        }
+    }
+
+    [DataTestMethod]
+    [DataRow(0, false)]
+    [DataRow(250, false)]
+    [DataRow(250, true)]
+    public async Task FractionalWaitAndDispatchOverheadKeepStrictProviderSpacing(int dispatchMilliseconds, bool canceledSend)
+    {
+        var clock = new TimerClock();
+        var handler = new Provider(Valid)
+        {
+            Clock = clock,
+            BeforeRecord = () => clock.Advance(TimeSpan.FromMilliseconds(dispatchMilliseconds)),
+            FailFirst = true,
+            Timeout = canceledSend
+        };
+        using var service = new EventLocationSearch(new Clients(handler), new SearchOptions(), clock);
+        if (canceledSend)
+            await Assert.ThrowsExceptionAsync<TaskCanceledException>(() => service.SearchAsync("first", default));
+        else
+            await Assert.ThrowsExceptionAsync<HttpRequestException>(() => service.SearchAsync("first", default));
+        handler.Timeout = false;
+        handler.BeforeRecord = null;
+        clock.Advance(TimeSpan.FromTicks(5000)); // Half a millisecond, not a timer tick.
+        var second = service.SearchAsync("second", default);
+        using var cancellation = new CancellationTokenSource();
+        var canceledInQueue = service.SearchAsync("canceled in queue", cancellation.Token);
+        cancellation.Cancel();
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() => canceledInQueue);
+        var duplicate = service.SearchAsync(" SECOND ", default);
+        await clock.CompleteAsync(Task.WhenAll(second, duplicate));
+        Assert.AreEqual(1, second.Result.Count);
+        Assert.AreSame(second.Result, duplicate.Result);
+        await service.SearchAsync("second", default);
+        Assert.AreEqual(2, handler.Requests.Count, "Failure consumes a slot; duplicates/cache hits do not.");
+        var elapsed = clock.GetElapsedTime(handler.Requests[0].Start, handler.Requests[1].Start);
+        Assert.IsTrue(elapsed >= TimeSpan.FromSeconds(1), $"Provider starts separated by {elapsed.Ticks} ticks ({elapsed.TotalMilliseconds:R} ms).");
+        // The manually advanced half-ms plus a full rounded-up second: no extra slots consumed.
+        Assert.AreEqual(TimeSpan.FromTicks(10005000), elapsed);
     }
 
     [TestMethod]
@@ -132,10 +174,13 @@ public class EventLocationSearchTests
         public string Json = json;
         public bool FailFirst, Timeout;
         public HttpStatusCode? ErrorStatus;
+        public TimeProvider Clock = TimeProvider.System;
+        public Action? BeforeRecord;
         public List<(string Url, string Agent, long Start)> Requests { get; } = [];
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Requests.Add((request.RequestUri!.AbsoluteUri, request.Headers.UserAgent.ToString(), TimeProvider.System.GetTimestamp()));
+            BeforeRecord?.Invoke();
+            Requests.Add((request.RequestUri!.AbsoluteUri, request.Headers.UserAgent.ToString(), Clock.GetTimestamp()));
             if (Timeout) throw new TaskCanceledException();
             return Task.FromResult(new HttpResponseMessage(ErrorStatus ?? (FailFirst && Requests.Count == 1 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK))
                 { Content = new StringContent(Json) });
@@ -151,6 +196,76 @@ public class EventLocationSearchTests
         public EventLocationSearchOptions CurrentValue => Value;
         public EventLocationSearchOptions Get(string? name) => Value;
         public IDisposable? OnChange(Action<EventLocationSearchOptions, string?> listener) => null;
+    }
+    // Exact manual one-shot timers: callbacks only run at their requested deadline.
+    // Task.Delay on .NET 8 truncates fractional milliseconds before CreateTimer;
+    // this clock does not manufacture early callbacks or advance HTTP timeouts.
+    private sealed class TimerClock : TimeProvider
+    {
+        private long timestamp;
+        private readonly List<ManualTimer> timers = [];
+        private readonly System.Threading.Channels.Channel<ManualTimer> delays =
+            global::System.Threading.Channels.Channel.CreateUnbounded<ManualTimer>();
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref timestamp);
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(this, callback, state);
+            lock (timers) timers.Add(timer);
+            timer.Change(dueTime, period);
+            return timer;
+        }
+        public void Advance(TimeSpan amount)
+        {
+            Interlocked.Add(ref timestamp, amount.Ticks);
+            lock (timers)
+            {
+                foreach (var timer in timers.ToArray())
+                    if (timer.Deadline is { } deadline && deadline <= GetTimestamp())
+                    {
+                        timer.Deadline = null;
+                        timer.Callback(timer.State);
+                    }
+            }
+        }
+        public async Task CompleteAsync(Task operation)
+        {
+            using var watchdog = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            for (var i = 0; !operation.IsCompleted; i++)
+            {
+                Assert.IsTrue(i < 16, "Harness: operation did not finish within 16 timer deadlines.");
+                var available = delays.Reader.WaitToReadAsync(watchdog.Token).AsTask();
+                if (await Task.WhenAny(operation, available) == operation) break;
+                await available;
+                while (delays.Reader.TryRead(out var timer))
+                {
+                    lock (timers)
+                        if (timer.Deadline is { } deadline)
+                            Advance(TimeSpan.FromTicks(Math.Max(0, deadline - GetTimestamp())));
+                }
+            }
+            await operation;
+        }
+        private sealed class ManualTimer(TimerClock clock, TimerCallback callback, object? state) : ITimer
+        {
+            public TimerCallback Callback { get; } = callback;
+            public object? State { get; } = state;
+            public long? Deadline;
+            private bool disposed;
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                if (period != global::System.Threading.Timeout.InfiniteTimeSpan) throw new NotSupportedException("Only one-shot timers are used here.");
+                lock (clock.timers)
+                {
+                    if (disposed) return false;
+                    Deadline = dueTime == global::System.Threading.Timeout.InfiniteTimeSpan ? null : clock.GetTimestamp() + dueTime.Ticks;
+                    if (Deadline.HasValue && dueTime < TimeSpan.FromSeconds(8)) clock.delays.Writer.TryWrite(this);
+                    return true;
+                }
+            }
+            public void Dispose() { lock (clock.timers) { disposed = true; Deadline = null; } }
+            public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+        }
     }
     private sealed class AdvancingClock : TimeProvider
     {
