@@ -1,0 +1,2 @@
+/* Compatibility entry for the earlier install; input.css is the single source. */
+@import "./input.css";

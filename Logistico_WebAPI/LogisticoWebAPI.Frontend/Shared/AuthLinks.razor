@@ -1,54 +1,46 @@
-﻿<AuthorizeView>
+<AuthorizeView>
     <Authorized>
         <div class="user-card">
-            <!-- Contenedor del avatar -->
             <div class="user-avatar-wrapper">
                 @if (!string.IsNullOrEmpty(photoUser))
                 {
                     <div class="avatar-container">
                         <img src="@photoUser"
-                        alt="Foto de perfil de @context.User.Identity!.Name"
-                        class="avatar-image"
-                        onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                             alt="Foto de perfil de @context.User.Identity!.Name"
+                             class="avatar-image"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
                         <div class="avatar-fallback" style="display: none;">
-                            <i class="fa fa-user-circle"></i>
+                            <i class="fa fa-user-circle" aria-hidden="true"></i>
                         </div>
                     </div>
                 }
                 else
                 {
                     <div class="avatar-default">
-                        <i class="fa fa-user-circle"></i>
+                        <i class="fa fa-user-circle" aria-hidden="true"></i>
                     </div>
                 }
             </div>
-
-            <!-- Información del usuario -->
             <div class="user-info">
                 @{
                     var userName = context.User.FindFirst("FirstName")?.Value;
-                    
                 }
-                <h3 class="user-name">Hola, @userName</h3>
+                <p class="user-name">Hola, @userName</p>
                 <a href="EditUser" class="edit-profile-btn">
-                    <i class="fa fa-pencil-alt"></i> Editar perfil
+                    <i class="fa fa-pencil-alt" aria-hidden="true"></i> Editar perfil
                 </a>
             </div>
         </div>
     </Authorized>
     <NotAuthorized>
-        <div class="d-flex align-items-center gap-2">
-            <!-- Botón de registro -->
-            <a href="Register" class="btn btn-success btn-sm">
-                <i class="fa fa-user-plus me-1"></i>
+        <div class="auth-actions">
+            <a href="Register" class="auth-register">
+                <i class="fa fa-user-plus" aria-hidden="true"></i>
                 Registro
             </a>
-
-            <!-- Botón de iniciar sesión -->
-            <a @onclick="@(() => ShowModal())" class="btn btn-primary btn-sm">
-                <i class="fa fa-sign-in-alt me-1"></i>
-                Iniciar Sesión
-            </a>
+            <button type="button" @onclick="@(() => ShowModal())" class="auth-login">
+                <i class="fa fa-sign-in-alt" aria-hidden="true"></i>
+                Iniciar Sesión</button>
         </div>
     </NotAuthorized>
 </AuthorizeView>

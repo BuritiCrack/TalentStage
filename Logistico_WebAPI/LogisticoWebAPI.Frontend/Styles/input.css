@@ -1,0 +1,30 @@
+/* Opt-in Electric Stage theme; Bootstrap remains during the phased migration. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(tw);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(tw) source(none);
+/* Intentionally unlayered: preserve the existing application cascade. */
+@import "../wwwroot/css/legacy-app.css";
+
+/* Paths are relative to this file; never scan generated assets or dependencies. */
+@source "../*.{razor,cs}";
+@source "../Pages/**/*.{razor,cs}";
+@source "../Shared/**/*.{razor,cs}";
+@source "../Layout/**/*.{razor,cs}";
+@source "../wwwroot/*.html";
+
+/* Emit the complete palette before later phase-one components consume it. */
+@theme static {
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-accent-400: #34d399;
+  --color-accent-500: #10b981;
+  --color-surface: #f8fafc;
+  --color-ink: #0f172a;
+  --color-ink-muted: #64748b;
+}

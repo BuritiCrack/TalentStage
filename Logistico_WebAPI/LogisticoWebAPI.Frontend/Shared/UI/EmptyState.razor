@@ -1,0 +1,19 @@
+<div class="tw:flex tw:min-w-0 tw:flex-col tw:items-start tw:gap-3 tw:rounded-2xl tw:bg-surface tw:p-6 tw:font-sans tw:text-ink tw:wrap-anywhere">
+    <h2 class="tw:m-0! tw:font-display tw:text-xl! tw:font-semibold! tw:leading-[1.3]!">@Title</h2>
+    <p class="tw:m-0! tw:max-w-prose tw:text-base tw:leading-[1.5] tw:text-ink-muted">@Description</p>
+    @if (Action is not null)
+    {
+        <div class="tw:max-w-full">@Action</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Description { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? Action { get; set; }
+}

@@ -1,17 +1,15 @@
-﻿@inherits LayoutComponentBase
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@inherits LayoutComponentBase
 
-    <main>
-        <div class="top-row px-4">
-            <AuthLinks/>
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">Acerca de</a>
-        </div>
-
-        <article class="content px-4">
+<div class="stage-shell">
+    <a class="stage-skip" href="#stage-main">Saltar al contenido</a>
+    <NavMenu />
+    <div class="stage-content">
+        <header class="stage-header">
+            <AuthLinks />
+            <a class="stage-about" href="https://learn.microsoft.com/aspnet/core/" target="_blank" rel="noopener noreferrer">Acerca de</a>
+        </header>
+        <main id="stage-main" tabindex="-1" class="stage-main">
             @Body
-        </article>
-    </main>
+        </main>
+    </div>
 </div>

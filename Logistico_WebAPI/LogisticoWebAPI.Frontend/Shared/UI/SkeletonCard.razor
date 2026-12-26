@@ -1,0 +1,12 @@
+<div role="progressbar" aria-label="@LoadingText" class="tw:rounded-2xl tw:bg-surface tw:p-6">
+    <div aria-hidden="true" class="tw:flex tw:flex-col tw:gap-3">
+        <div class="tw:h-5 tw:w-2/3 tw:rounded-full tw:bg-brand-100"></div>
+        <div class="tw:h-3 tw:w-full tw:rounded-full tw:bg-brand-100"></div>
+        <div class="tw:h-3 tw:w-1/2 tw:rounded-full tw:bg-brand-100"></div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public string LoadingText { get; set; } = "Cargando contenido";
+}
