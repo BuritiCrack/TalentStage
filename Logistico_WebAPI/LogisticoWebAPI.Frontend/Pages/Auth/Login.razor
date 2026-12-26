@@ -1,106 +1,64 @@
-﻿@page "/Login"
+@page "/Login"
 
-<!-- Overlay de Loading -->
-@if(isLoading)
-{
-    <div class="loading-overlay">
-        <div class="loading-content">
-            <div class="loading-spinner">
-                <div class="spinner"></div>
-            </div>
-            <div class="loading-text">
-                <i class="fa fa-lock"></i> Verificando credenciales...
-            </div>
-        </div>
-    </div>
-}
+<div class="login-shell tw:bg-surface tw:font-sans tw:text-ink tw:p-3 tw:sm:p-6">
+    <article class="tw:mx-auto tw:w-full tw:max-w-lg tw:rounded-2xl tw:bg-white tw:p-5 tw:sm:p-8 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+        <header class="tw:mb-6">
+            <span class="tw:mb-3 tw:inline-block tw:h-1 tw:w-10 tw:rounded-full tw:bg-accent-400" aria-hidden="true"></span>
+            <h1 class="tw:m-0 tw:font-display tw:text-2xl tw:font-bold tw:text-ink">
+                <i class="fa fa-sign-in-alt tw:text-brand-600" aria-hidden="true"></i> Iniciar Sesión
+            </h1>
+        </header>
 
-<div class="row justify-content-center">
-    <div class="col-12">
-        <div class="card shadow">
-            <div class="card-header text-center">
-                <h4 class="card-title mb-0">
-                    <i class="fa fa-sign-in-alt"></i> Iniciar Sesión
-                </h4>
+        <EditForm Model="loginDTO" OnValidSubmit="LoginAsync" Context="formContext">
+            <DataAnnotationsValidator />
+            <div class="tw:text-sm tw:text-red-700" aria-live="polite" aria-atomic="true">
+                <ValidationSummary />
             </div>
 
-            <div class="card-body">
-                <EditForm Model="loginDTO" OnValidSubmit="LoginAsync">
-                    <DataAnnotationsValidator />
-
-                    <!-- Email -->
-                    <div class="mb-3">
-                        <label class="form-label">
-                            <i class="fa fa-envelope"></i> Email:
-                        </label>
-                        <InputText type="email" 
-                                   class="form-control" 
-                                   @bind-Value="loginDTO.Email" 
-                                   placeholder="correo@ejemplo.com" />
-                        <ValidationMessage For="@(() => loginDTO.Email)" />
-                    </div>
-
-                    <!-- Contraseña -->
-                    <div class="mb-4">
-                        <label class="form-label">
-                            <i class="fa fa-lock"></i> Contraseña:
-                        </label>
-                        <InputText type="password" 
-                                   class="form-control" 
-                                   @bind-Value="loginDTO.Password" 
-                                   placeholder="Ingrese su contraseña" />
-                        <ValidationMessage For="@(() => loginDTO.Password)" />
-                    </div>
-
-                    <!-- Botón de Login -->
-                    <div class="d-grid mb-3">
-                        <button type="submit" class="btn btn-primary" disabled="@isLoading">
-                            <i class="fa fa-sign-in-alt"></i> Iniciar Sesión
-                        </button>
-                        <!--Boton de CloseModalAsync para que el usuario pueda cancelar-->
-                        <button type="button" class="btn btn-gradient-secondary" @onclick="CloseModalAsync" disabled="@isLoading">
-                            <i class="fa fa-times"></i> Cancelar
-                        </button>
-                    </div>
-
-                    <!-- Enlaces adicionales -->
-                    <div class="text-center">
-                        <p class="mb-0">
-                            ¿No tienes cuenta?
-                            <a href="/Register" class="text-decoration-none">
-                                <i class="fa fa-user-plus"></i> Regístrate aquí
-                            </a>
-                        </p>
-                    </div>
-
-                    <div class="text-center mt-2">
-                        <p class="mb-0">
-                            ¿Olvidaste tu contraseña?
-                            <a href="/ForgotPassword" class="text-decoration-none">
-                                <i class="fa fa-question-circle"></i> Recuperar contraseña
-                            </a>
-                        </p>
-                    </div>
-
-                    <div class="text-center mt-2">
-                        <p class="mb-0">
-                            ¿No te ha llegado el correo?
-                            <a href="/ResendToken" class="text-decoration-none">
-                                <i class="fa fa-paper-plane"></i> Reenviar activación
-                            </a>
-                        </p>
-                    </div>
-                </EditForm>
+            <div class="tw:mb-5">
+                <label for="login-email" class="tw:mb-2 tw:block tw:font-semibold">Email:</label>
+                <InputText id="login-email" type="email" autocomplete="username" spellcheck="false"
+                           class="auth-input tw:rounded-xl" @bind-Value="loginDTO.Email"
+                           aria-invalid="@(formContext.GetValidationMessages(() => loginDTO.Email).Any() ? "true" : "false")"
+                           aria-describedby="@(formContext.GetValidationMessages(() => loginDTO.Email).Any() ? "login-email-error" : null)"
+                           placeholder="correo@ejemplo.com" />
+                <div id="login-email-error"><ValidationMessage For="@(() => loginDTO.Email)" /></div>
             </div>
-        </div>
 
-        <!-- Información adicional -->
-        <div class="text-center mt-3">
-            <small class="text-muted">
-                <i class="fa fa-shield-alt"></i> 
-                Tu información está protegida y segura
-            </small>
-        </div>
-    </div>
+            <div class="tw:mb-6">
+                <label for="login-password" class="tw:mb-2 tw:block tw:font-semibold">Contraseña:</label>
+                <InputText id="login-password" type="password" autocomplete="current-password"
+                           class="auth-input tw:rounded-xl" @bind-Value="loginDTO.Password"
+                           aria-invalid="@(formContext.GetValidationMessages(() => loginDTO.Password).Any() ? "true" : "false")"
+                           aria-describedby="@(formContext.GetValidationMessages(() => loginDTO.Password).Any() ? "login-password-error" : null)"
+                           placeholder="Ingrese su contraseña" />
+                <div id="login-password-error"><ValidationMessage For="@(() => loginDTO.Password)" /></div>
+            </div>
+
+            <div class="tw:grid tw:gap-3">
+                <button type="submit" class="tw:min-h-11 tw:rounded-xl tw:border-0 tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2 tw:disabled:opacity-60" disabled="@isLoading">
+                    @if (isLoading)
+                    {
+                        <span>Verificando credenciales...</span>
+                    }
+                    else
+                    {
+                        <span><i class="fa fa-sign-in-alt" aria-hidden="true"></i> Iniciar Sesión</span>
+                    }
+                </button>
+                <button type="button" class="tw:min-h-11 tw:rounded-xl tw:border-0 tw:bg-brand-50 tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:hover:bg-brand-100 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2 tw:disabled:opacity-60" @onclick="CloseModalAsync" disabled="@isLoading">
+                    <i class="fa fa-times" aria-hidden="true"></i> Cancelar
+                </button>
+            </div>
+
+            <div class="tw:mt-6 tw:space-y-3 tw:text-sm">
+                <p class="tw:m-0">¿No tienes cuenta? <a href="/Register" class="auth-link tw:text-brand-700 tw:underline tw:underline-offset-4">Regístrate aquí</a></p>
+                <p class="tw:m-0">¿Olvidaste tu contraseña? <a href="/ForgotPassword" class="auth-link tw:text-brand-700 tw:underline tw:underline-offset-4">Recuperar contraseña</a></p>
+                <p class="tw:m-0">¿No te ha llegado el correo? <a href="/ResendToken" class="auth-link tw:text-brand-700 tw:underline tw:underline-offset-4">Reenviar activación</a></p>
+            </div>
+        </EditForm>
+    </article>
+    <p class="tw:mx-auto tw:mt-4 tw:mb-0 tw:max-w-lg tw:text-center tw:text-sm tw:text-ink-muted">
+        <i class="fa fa-shield-alt" aria-hidden="true"></i> Tu información está protegida y segura
+    </p>
 </div>
-
