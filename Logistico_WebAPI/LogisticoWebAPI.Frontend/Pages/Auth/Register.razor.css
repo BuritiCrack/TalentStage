@@ -1,0 +1,87 @@
+.auth-section {
+    margin: 0 0 2rem;
+    padding: 0;
+    border: 0;
+}
+
+.auth-section > legend {
+    float: none;
+    inline-size: auto;
+    max-inline-size: 100%;
+    margin-block-end: 1rem;
+    padding: 0;
+    color: var(--tw-color-brand-700);
+    font-size: 1.125rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.auth-field {
+    min-inline-size: 0;
+}
+
+.auth-field > label {
+    display: block;
+    margin-block-end: 0.5rem;
+    font-weight: 600;
+}
+
+/* Blazor inputs and validation are descendants rendered by child components. */
+.register-shell ::deep .auth-input {
+    display: block;
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 2.75rem;
+    border: 1px solid #64748b;
+    border-radius: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: white;
+    color: var(--tw-color-ink);
+    font: inherit;
+    font-size: 1rem;
+}
+
+.register-shell ::deep .auth-input.invalid {
+    border-color: #b91c1c;
+}
+
+.register-shell ::deep .validation-message,
+.register-shell ::deep .validation-errors {
+    margin-block: 0.5rem;
+    color: #b91c1c;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+.register-shell ::deep :is(.auth-input, .auth-link, button):focus-visible {
+    outline: 2px solid var(--tw-color-brand-600);
+    outline-offset: 3px;
+}
+
+/* Helpers retain their behavior; constrain their content to the card width. */
+.register-shell ::deep .auth-submit {
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.register-shell ::deep .image-drop-zone {
+    border-radius: 0.75rem;
+    border-color: var(--tw-color-brand-500);
+    background: var(--tw-color-surface);
+    transition: none;
+}
+
+.register-shell ::deep .image-drop-zone.drag-over {
+    transform: none;
+}
+
+.register-shell ::deep .image-overlay:focus-within {
+    opacity: 1;
+}
+
+.register-shell ::deep .image-overlay button {
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+}
