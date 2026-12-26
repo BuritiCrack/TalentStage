@@ -5,352 +5,219 @@
 
 <PageTitle>TalentStage - Gestión Integral de Eventos</PageTitle>
 
-<!-- Hero Section -->
-<section class="hero-section">
-    <div class="hero-background">
-        <div class="animated-bg"></div>
-    </div>
-    <div class="hero-content">
-        <div class="container-fluid px-4">
-            <div class="row align-items-center min-vh-100">
-                <div class="col-lg-6">
-                    <div class="hero-text">
-                        <h1 class="hero-title">
-                            <span class="text-gradient">TalentStage</span>
-                            <br />
-                            <span class="text-white">Administración Inteligente</span>
-                            <br />
-                            <span class="text-accent">para Eventos Extraordinarios</span>
-                        </h1>
-                        <p class="hero-subtitle text-white-75 mb-4">
-                            Revoluciona la gestión de tus eventos musicales, recreativos y corporativos.
-                            Conecta talento excepcional, organiza experiencias inolvidables y administra
-                            cada detalle con la máxima eficiencia.
-                        </p>
+<div class="tw:bg-surface tw:font-sans tw:text-ink tw:p-4 tw:sm:p-6 tw:lg:p-8">
+    <section aria-label="TalentStage" class="tw:mx-auto tw:max-w-7xl tw:rounded-2xl tw:bg-linear-to-br tw:from-brand-50 tw:to-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-brand-100 tw:sm:p-10">
+        <div class="tw:grid tw:items-center tw:gap-10 tw:lg:grid-cols-2">
+            <div class="tw:min-w-0">
+                <p class="tw:mb-5 tw:inline-flex tw:items-center tw:gap-2 tw:rounded-full tw:bg-white tw:px-4 tw:py-2 tw:text-sm tw:font-semibold tw:text-brand-700">
+                    <span aria-hidden="true" class="tw:size-2 tw:rounded-full tw:bg-accent-400"></span>
+                    Talento y eventos en un solo lugar
+                </p>
+                <h1 class="tw:mb-5 tw:font-display tw:text-3xl tw:font-bold tw:leading-tight tw:tracking-tight tw:sm:text-4xl tw:lg:text-5xl">
+                    <span class="tw:mb-3 tw:block tw:text-brand-600">TalentStage</span>
+                    Administración Inteligente para Eventos Extraordinarios
+                </h1>
+                <p class="tw:mb-6 tw:max-w-prose tw:text-lg tw:leading-relaxed tw:text-ink-muted">
+                    Revoluciona la gestión de tus eventos musicales, recreativos y corporativos.
+                    Conecta talento excepcional, organiza experiencias inolvidables y administra
+                    cada detalle con la máxima eficiencia.
+                </p>
 
-                        <AuthorizeView Context="mainAuth">
-                            <Authorized>
-                                <div class="hero-welcome mb-4">
-                                    <div class="welcome-card">
-                                        <div class="welcome-avatar">
-                                            <i class="fas fa-user-circle"></i>
-                                        </div>
-                                        <div class="welcome-info">
-                                            <h6 class="mb-1">¡Bienvenido de nuevo!</h6>
-                                            @{
-                                                var userName = mainAuth.User.FindFirst("FirstName")?.Value;
-                                            }
-                                            <p class="mb-0 text-white-75">@userName</p>
-                                            <AuthorizeView Roles="Admin" Context="adminAuth">
-                                                <Authorized>
-                                                    <span class="role-badge admin">Administrador</span>
-                                                </Authorized>
-                                            </AuthorizeView>
-                                            <AuthorizeView Roles="SuperAdmin" Context="superadminAuth">
-                                                <Authorized>
-                                                    <span class="role-badge superadmin">Super Administrador</span>
-                                                </Authorized>
-                                            </AuthorizeView>
-                                            <AuthorizeView Roles="User" Context="userAuth">
-                                                <Authorized>
-                                                    <span class="role-badge user">Usuario</span>
-                                                </Authorized>
-                                            </AuthorizeView>
-                                            <AuthorizeView Roles="Coordinator" Context="coordinatorAuth">
-                                                <Authorized>
-                                                    <span class="role-badge coordinator">Coordinador</span>
-                                                </Authorized>
-                                            </AuthorizeView>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="hero-buttons">
-                                    <AuthorizeView Roles="Admin" Context="adminButtons">
+                <AuthorizeView Context="mainAuth">
+                    <Authorized>
+                        <div class="tw:mb-6 tw:flex tw:items-start tw:gap-3 tw:rounded-2xl tw:bg-white tw:p-4 tw:shadow-sm">
+                            <i aria-hidden="true" class="fas fa-user-circle tw:text-3xl tw:text-brand-600"></i>
+                            <div class="tw:min-w-0 tw:break-words">
+                                <p class="tw:mb-1 tw:font-semibold">¡Bienvenido de nuevo!</p>
+                                @{
+                                    var userName = mainAuth.User.FindFirst("FirstName")?.Value;
+                                }
+                                <p class="tw:mb-2 tw:text-ink-muted">@userName</p>
+                                <div class="tw:flex tw:flex-wrap tw:gap-2">
+                                    <AuthorizeView Roles="Admin" Context="adminAuth">
                                         <Authorized>
-                                            <a href="/events/create" class="btn btn-primary btn-lg me-3">
-                                                <i class="fas fa-plus me-2"></i>Crear Evento
-                                            </a>
-                                            <a href="/users" class="btn btn-outline-light btn-lg">
-                                                <i class="fas fa-users me-2"></i>Gestionar Usuarios
-                                            </a>
+                                            <span class="tw:rounded-full tw:bg-brand-50 tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-brand-700">Administrador</span>
                                         </Authorized>
                                     </AuthorizeView>
-                                    <AuthorizeView Roles="User" Context="userButtons">
+                                    <AuthorizeView Roles="SuperAdmin" Context="superadminAuth">
                                         <Authorized>
-                                            <a href="/events" class="btn btn-primary btn-lg me-3">
-                                                <i class="fas fa-calendar me-2"></i>Explorar Eventos
-                                            </a>
-                                            <a href="/myapplications" class="btn btn-outline-light btn-lg">
-                                                <i class="fas fa-list-check me-2"></i>Mis Postulaciones
-                                            </a>
+                                            <span class="tw:rounded-full tw:bg-brand-50 tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-brand-700">Super Administrador</span>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                    <AuthorizeView Roles="User" Context="userAuth">
+                                        <Authorized>
+                                            <span class="tw:rounded-full tw:bg-brand-50 tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-brand-700">Usuario</span>
+                                        </Authorized>
+                                    </AuthorizeView>
+                                    <AuthorizeView Roles="Coordinator" Context="coordinatorAuth">
+                                        <Authorized>
+                                            <span class="tw:rounded-full tw:bg-brand-50 tw:px-3 tw:py-1 tw:text-sm tw:font-semibold tw:text-brand-700">Coordinador</span>
                                         </Authorized>
                                     </AuthorizeView>
                                 </div>
-                            </Authorized>
-                            <NotAuthorized>
-                                <div class="hero-buttons">
-                                    <a @onclick="(() => ShowLogin())" class="btn btn-primary btn-lg me-3">
-                                        <i class="fas fa-sign-in-alt me-2"></i>Iniciar Sesión
+                            </div>
+                        </div>
+                        <div class="tw:flex tw:flex-wrap tw:gap-3">
+                            <AuthorizeView Roles="Admin" Context="adminButtons">
+                                <Authorized>
+                                    <a href="/events/create" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:no-underline tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                        <i aria-hidden="true" class="fas fa-plus"></i>Crear Evento
                                     </a>
-                                    <a href="/Register" class="btn btn-outline-light btn-lg">
-                                        <i class="fas fa-user-plus me-2"></i>Registrarse Gratis
+                                    <a href="/users" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-white tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:no-underline tw:ring-1 tw:ring-brand-100 tw:hover:bg-brand-50 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                        <i aria-hidden="true" class="fas fa-users"></i>Gestionar Usuarios
                                     </a>
-                                </div>
-                                <div class="hero-info mt-4">
-                                    <div class="info-card">
-                                        <i class="fas fa-rocket"></i>
-                                        <span>Únete a más de 10,000 organizadores que confían en nosotros</span>
-                                    </div>
-                                </div>
-                            </NotAuthorized>
-                        </AuthorizeView>
-                    </div>
-                </div>
-                <div class="col-lg-6">
-                    <div class="hero-visual">
-                        <div class="floating-elements">
-                            <div class="floating-card music-card">
-                                <div class="card-icon">
-                                    <i class="fas fa-music"></i>
-                                </div>
-                                <div class="card-content">
-                                    <h6>Eventos Musicales</h6>
-                                    <p>Conciertos, festivales, recitales</p>
-                                </div>
-                            </div>
-                            <div class="floating-card corporate-card">
-                                <div class="card-icon">
-                                    <i class="fas fa-building"></i>
-                                </div>
-                                <div class="card-content">
-                                    <h6>Eventos Corporativos</h6>
-                                    <p>Conferencias, seminarios, networking</p>
-                                </div>
-                            </div>
-                            <div class="floating-card fun-card">
-                                <div class="card-icon">
-                                    <i class="fas fa-gamepad"></i>
-                                </div>
-                                <div class="card-content">
-                                    <h6>Eventos Recreativos</h6>
-                                    <p>Fiestas, competencias, actividades</p>
-                                </div>
-                            </div>
-                            <div class="floating-card culture-card">
-                                <div class="card-icon">
-                                    <i class="fas fa-theater-masks"></i>
-                                </div>
-                                <div class="card-content">
-                                    <h6>Eventos Culturales</h6>
-                                    <p>Teatro, arte, exposiciones</p>
-                                </div>
-                            </div>
+                                </Authorized>
+                            </AuthorizeView>
+                            <AuthorizeView Roles="User" Context="userButtons">
+                                <Authorized>
+                                    <a href="/events" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:no-underline tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                        <i aria-hidden="true" class="fas fa-calendar"></i>Explorar Eventos
+                                    </a>
+                                    <a href="/myapplications" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-white tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:no-underline tw:ring-1 tw:ring-brand-100 tw:hover:bg-brand-50 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                        <i aria-hidden="true" class="fas fa-list-check"></i>Mis Postulaciones
+                                    </a>
+                                </Authorized>
+                            </AuthorizeView>
                         </div>
-                        <div class="hero-stats">
-                            <div class="stat-item">
-                                <h3>500+</h3>
-                                <p>Eventos Exitosos</p>
-                            </div>
-                            <div class="stat-item">
-                                <h3>10K+</h3>
-                                <p>Usuarios Activos</p>
-                            </div>
-                            <div class="stat-item">
-                                <h3>98%</h3>
-                                <p>Satisfacción</p>
-                            </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <div class="tw:flex tw:flex-wrap tw:gap-3">
+                            <button type="button" @onclick="(() => ShowLogin())" class="tw:inline-flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border-0 tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                <i aria-hidden="true" class="fas fa-sign-in-alt"></i>Iniciar Sesión
+                            </button>
+                            <a href="/Register" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-white tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:no-underline tw:ring-1 tw:ring-brand-100 tw:hover:bg-brand-50 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                <i aria-hidden="true" class="fas fa-user-plus"></i>Registrarse Gratis
+                            </a>
                         </div>
-                    </div>
-                </div>
+                        <p class="tw:mt-5 tw:mb-0 tw:text-sm tw:leading-relaxed tw:text-ink-muted">Conecta con talento y organiza tu próximo evento con TalentStage.</p>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
+
+            <div class="tw:grid tw:gap-4 tw:sm:grid-cols-2">
+                <article class="tw:rounded-2xl tw:bg-white tw:p-5 tw:shadow-sm tw:ring-1 tw:ring-brand-100">
+                    <i aria-hidden="true" class="fas fa-music tw:mb-4 tw:text-2xl tw:text-brand-600"></i>
+                    <h2 class="tw:mb-2 tw:font-display tw:text-lg tw:font-bold">Eventos Musicales</h2>
+                    <p class="tw:mb-0 tw:leading-relaxed tw:text-ink-muted">Conciertos, festivales, recitales</p>
+                </article>
+                <article class="tw:rounded-2xl tw:bg-white tw:p-5 tw:shadow-sm tw:ring-1 tw:ring-brand-100">
+                    <i aria-hidden="true" class="fas fa-building tw:mb-4 tw:text-2xl tw:text-brand-600"></i>
+                    <h2 class="tw:mb-2 tw:font-display tw:text-lg tw:font-bold">Eventos Corporativos</h2>
+                    <p class="tw:mb-0 tw:leading-relaxed tw:text-ink-muted">Conferencias, seminarios, networking</p>
+                </article>
+                <article class="tw:rounded-2xl tw:bg-white tw:p-5 tw:shadow-sm tw:ring-1 tw:ring-brand-100">
+                    <i aria-hidden="true" class="fas fa-gamepad tw:mb-4 tw:text-2xl tw:text-brand-600"></i>
+                    <h2 class="tw:mb-2 tw:font-display tw:text-lg tw:font-bold">Eventos Recreativos</h2>
+                    <p class="tw:mb-0 tw:leading-relaxed tw:text-ink-muted">Fiestas, competencias, actividades</p>
+                </article>
+                <article class="tw:rounded-2xl tw:bg-white tw:p-5 tw:shadow-sm tw:ring-1 tw:ring-brand-100">
+                    <i aria-hidden="true" class="fas fa-theater-masks tw:mb-4 tw:text-2xl tw:text-brand-600"></i>
+                    <h2 class="tw:mb-2 tw:font-display tw:text-lg tw:font-bold">Eventos Culturales</h2>
+                    <p class="tw:mb-0 tw:leading-relaxed tw:text-ink-muted">Teatro, arte, exposiciones</p>
+                </article>
             </div>
         </div>
-    </div>
-</section>
+    </section>
 
-<!-- Features Section -->
-<section class="features-section">
-    <div class="container-fluid px-4">
-        <div class="row text-center mb-5">
-            <div class="col-12">
-                <div class="section-header">
-                    <h2 class="section-title">Potencia tu Gestión de Eventos</h2>
-                    <p class="section-subtitle">
-                        Herramientas profesionales diseñadas para organizadores exigentes
-                    </p>
-                </div>
-            </div>
+    <section aria-label="Herramientas" class="tw:mx-auto tw:max-w-7xl tw:py-12 tw:sm:py-16">
+        <header class="tw:mb-8 tw:max-w-2xl">
+            <h2 class="tw:mb-3 tw:font-display tw:text-2xl tw:font-bold tw:sm:text-3xl">Potencia tu Gestión de Eventos</h2>
+            <p class="tw:mb-0 tw:text-lg tw:leading-relaxed tw:text-ink-muted">Herramientas profesionales diseñadas para organizadores exigentes</p>
+        </header>
+        <div class="tw:grid tw:gap-5 tw:sm:grid-cols-2 tw:lg:grid-cols-3">
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Gestión Completa de Eventos</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Crea, planifica y administra eventos de cualquier escala con herramientas intuitivas y potentes.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Planificación detallada</li>
+                    <li>Gestión de cronogramas</li>
+                    <li>Control de presupuestos</li>
+                </ul>
+            </article>
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Administración de Talento</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Conecta con los mejores artistas y profesionales, gestiona postulaciones y mantén comunicación directa.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Base de datos de talento</li>
+                    <li>Sistema de aplicaciones</li>
+                    <li>Evaluación y selección</li>
+                </ul>
+            </article>
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Analytics y Reportes</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Obtén insights valiosos sobre el rendimiento de tus eventos y toma decisiones basadas en datos.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Dashboard en tiempo real</li>
+                    <li>Reportes personalizados</li>
+                    <li>Métricas de participación</li>
+                </ul>
+            </article>
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Acceso Multiplataforma</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Gestiona tus eventos desde cualquier dispositivo con nuestra aplicación web responsive y moderna.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Diseño responsive</li>
+                    <li>Sincronización en tiempo real</li>
+                    <li>Funciona offline</li>
+                </ul>
+            </article>
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Seguridad Enterprise</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Protección avanzada de datos con encriptación de grado militar y cumplimiento de estándares internacionales.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Encriptación SSL/TLS</li>
+                    <li>Autenticación multifactor</li>
+                    <li>Backups automáticos</li>
+                </ul>
+            </article>
+            <article class="tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-slate-200">
+                <h3 class="tw:mb-3 tw:font-display tw:text-xl tw:font-bold">Soporte Dedicado</h3>
+                <p class="tw:leading-relaxed tw:text-ink-muted">Nuestro equipo de expertos está disponible 24/7 para ayudarte a maximizar el éxito de tus eventos.</p>
+                <ul class="tw:mb-0 tw:list-disc tw:space-y-2 tw:pl-5 tw:leading-relaxed tw:marker:text-accent-500">
+                    <li>Soporte 24/7</li>
+                    <li>Chat en vivo</li>
+                    <li>Onboarding personalizado</li>
+                </ul>
+            </article>
         </div>
+    </section>
 
-        <div class="row g-4">
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon primary">
-                            <i class="fas fa-calendar-plus"></i>
-                        </div>
-                        <h4>Gestión Completa de Eventos</h4>
-                    </div>
-                    <p>Crea, planifica y administra eventos de cualquier escala con herramientas intuitivas y potentes.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Planificación detallada</li>
-                        <li><i class="fas fa-check"></i> Gestión de cronogramas</li>
-                        <li><i class="fas fa-check"></i> Control de presupuestos</li>
-                    </ul>
+    <section aria-label="Comienza con TalentStage" class="tw:mx-auto tw:max-w-7xl tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-brand-100 tw:sm:p-10">
+        <h2 class="tw:mb-3 tw:font-display tw:text-2xl tw:font-bold tw:sm:text-3xl">¿Listo para Revolucionar tus Eventos?</h2>
+        <p class="tw:mb-6 tw:max-w-2xl tw:text-lg tw:leading-relaxed tw:text-ink-muted">Organiza tu próximo evento y conecta con talento en TalentStage.</p>
+        <AuthorizeView Context="ctaAuth">
+            <NotAuthorized>
+                <div class="tw:flex tw:flex-wrap tw:gap-3">
+                    <a href="/Register" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:no-underline tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                        <i aria-hidden="true" class="fas fa-rocket"></i>Comenzar Gratis
+                    </a>
+                    <a href="/events" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-white tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:no-underline tw:ring-1 tw:ring-brand-100 tw:hover:bg-brand-50 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                        <i aria-hidden="true" class="fas fa-eye"></i>Ver Demo
+                    </a>
                 </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon success">
-                            <i class="fas fa-users"></i>
-                        </div>
-                        <h4>Administración de Talento</h4>
-                    </div>
-                    <p>Conecta con los mejores artistas y profesionales, gestiona postulaciones y mantén comunicación directa.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Base de datos de talento</li>
-                        <li><i class="fas fa-check"></i> Sistema de aplicaciones</li>
-                        <li><i class="fas fa-check"></i> Evaluación y selección</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon warning">
-                            <i class="fas fa-chart-line"></i>
-                        </div>
-                        <h4>Analytics y Reportes</h4>
-                    </div>
-                    <p>Obtén insights valiosos sobre el rendimiento de tus eventos y toma decisiones basadas en datos.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Dashboard en tiempo real</li>
-                        <li><i class="fas fa-check"></i> Reportes personalizados</li>
-                        <li><i class="fas fa-check"></i> Métricas de participación</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon info">
-                            <i class="fas fa-mobile-alt"></i>
-                        </div>
-                        <h4>Acceso Multiplataforma</h4>
-                    </div>
-                    <p>Gestiona tus eventos desde cualquier dispositivo con nuestra aplicación web responsive y moderna.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Diseño responsive</li>
-                        <li><i class="fas fa-check"></i> Sincronización en tiempo real</li>
-                        <li><i class="fas fa-check"></i> Funciona offline</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon danger">
-                            <i class="fas fa-shield-alt"></i>
-                        </div>
-                        <h4>Seguridad Enterprise</h4>
-                    </div>
-                    <p>Protección avanzada de datos con encriptación de grado militar y cumplimiento de estándares internacionales.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Encriptación SSL/TLS</li>
-                        <li><i class="fas fa-check"></i> Autenticación multifactor</li>
-                        <li><i class="fas fa-check"></i> Backups automáticos</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="col-lg-4 col-md-6">
-                <div class="feature-card h-100">
-                    <div class="feature-header">
-                        <div class="feature-icon dark">
-                            <i class="fas fa-headset"></i>
-                        </div>
-                        <h4>Soporte Dedicado</h4>
-                    </div>
-                    <p>Nuestro equipo de expertos está disponible 24/7 para ayudarte a maximizar el éxito de tus eventos.</p>
-                    <ul class="feature-list">
-                        <li><i class="fas fa-check"></i> Soporte 24/7</li>
-                        <li><i class="fas fa-check"></i> Chat en vivo</li>
-                        <li><i class="fas fa-check"></i> Onboarding personalizado</li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- CTA Section -->
-<section class="cta-section">
-    <div class="container-fluid px-4">
-        <div class="row justify-content-center">
-            <div class="col-lg-8 text-center">
-                <div class="cta-content">
-                    <h2 class="cta-title">¿Listo para Revolucionar tus Eventos?</h2>
-                    <p class="cta-subtitle">
-                        Únete a miles de organizadores exitosos que han transformado su gestión de eventos con TalentStage
-                    </p>
-                    <AuthorizeView Context="ctaAuth">
-                        <NotAuthorized>
-                            <div class="cta-buttons">
-                                <a href="/Register" class="btn btn-primary btn-lg me-3">
-                                    <i class="fas fa-rocket me-2"></i>Comenzar Gratis
-                                </a>
-                                <a href="/events" class="btn btn-outline-primary btn-lg">
-                                    <i class="fas fa-eye me-2"></i>Ver Demo
-                                </a>
-                            </div>
-                            <div class="cta-features mt-4">
-                                <div class="row justify-content-center">
-                                    <div class="col-auto">
-                                        <div class="mini-feature">
-                                            <i class="fas fa-check-circle"></i>
-                                            <span>Sin tarjeta de crédito</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <div class="mini-feature">
-                                            <i class="fas fa-check-circle"></i>
-                                            <span>Setup en 5 minutos</span>
-                                        </div>
-                                    </div>
-                                    <div class="col-auto">
-                                        <div class="mini-feature">
-                                            <i class="fas fa-check-circle"></i>
-                                            <span>Cancela cuando quieras</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </NotAuthorized>
+                <ul role="list" class="tw:mt-6 tw:mb-0 tw:flex tw:list-none tw:flex-wrap tw:gap-x-6 tw:gap-y-3 tw:pl-0 tw:text-sm tw:text-ink-muted">
+                    <li><i aria-hidden="true" class="fas fa-check-circle tw:mr-2 tw:text-brand-600"></i>Sin tarjeta de crédito</li>
+                    <li><i aria-hidden="true" class="fas fa-check-circle tw:mr-2 tw:text-brand-600"></i>Setup en 5 minutos</li>
+                    <li><i aria-hidden="true" class="fas fa-check-circle tw:mr-2 tw:text-brand-600"></i>Cancela cuando quieras</li>
+                </ul>
+            </NotAuthorized>
+            <Authorized>
+                <div class="tw:flex tw:flex-wrap tw:gap-3">
+                    <a href="/events" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-brand-600 tw:px-5 tw:py-3 tw:font-semibold tw:text-white tw:no-underline tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                        <i aria-hidden="true" class="fas fa-calendar"></i>Explorar Eventos
+                    </a>
+                    <AuthorizeView Roles="Admin" Context="ctaAdminAuth">
                         <Authorized>
-                            <div class="cta-buttons">
-                                <a href="/events" class="btn btn-primary btn-lg me-3">
-                                    <i class="fas fa-calendar me-2"></i>Explorar Eventos
-                                </a>
-                                <AuthorizeView Roles="Admin" Context="ctaAdminAuth">
-                                    <Authorized>
-                                        <a href="/events/create" class="btn btn-outline-primary btn-lg">
-                                            <i class="fas fa-plus me-2"></i>Crear Nuevo Evento
-                                        </a>
-                                    </Authorized>
-                                </AuthorizeView>
-                            </div>
+                            <a href="/events/create" class="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-white tw:px-5 tw:py-3 tw:font-semibold tw:text-brand-700 tw:no-underline tw:ring-1 tw:ring-brand-100 tw:hover:bg-brand-50 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2">
+                                <i aria-hidden="true" class="fas fa-plus"></i>Crear Nuevo Evento
+                            </a>
                         </Authorized>
                     </AuthorizeView>
                 </div>
-            </div>
-        </div>
-    </div>
-</section>
+            </Authorized>
+        </AuthorizeView>
+    </section>
+</div>
 @code{
     [CascadingParameter] private IModalService Modal { get; set; } = default!;
 
