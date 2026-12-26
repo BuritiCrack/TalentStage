@@ -1,58 +1,22 @@
-﻿@page "/api/accounts/ConfirmEmail"
+@page "/api/accounts/ConfirmEmail"
 
-<div class="row justify-content-center">
-    <div class="col-md-6 col-lg-4">
-        <div class="card shadow">
-            <div class="card-header text-center">
-                <h4 class="card-title mb-0">
-                    <i class="fa fa-envelope-open"></i> Confirmación de Email
-                </h4>
-            </div>
-
-            <div class="card-body">
-                <div class="text-center mb-4">
-                    <div class="mb-3">
-                        <i class="fa fa-check-circle fa-4x text-success"></i>
-                    </div>
-                    <p class="text-muted">
-                        Haz clic en el botón de abajo para confirmar tu dirección de correo electrónico y activar tu cuenta.
-                    </p>
-                </div>
-
-                <!-- Botón de confirmación -->
-                <div class="d-grid mb-3">
-                    <button type="button" class="btn btn-success" @onclick="ConfirmAccountAsync">
-                        <i class="fa fa-check me-1"></i>
-                        Confirmar Email
-                    </button>
-                </div>
-
-                <!-- Enlaces adicionales -->
-                <div class="text-center">
-                    <p class="mb-0">
-                        ¿Problemas con la confirmación? 
-                        <a href="/ResendToken" class="text-decoration-none">
-                            <i class="fa fa-paper-plane"></i> Reenviar correo
-                        </a>
-                    </p>
-                </div>
-
-                <div class="text-center mt-2">
-                    <p class="mb-0">
-                        <a @onclick="(() => ShowLogin())" class="text-decoration-none">
-                            <i class="fa fa-sign-in-alt"></i> Ir al login
-                        </a>
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Información adicional -->
-        <div class="text-center mt-3">
-            <small class="text-muted">
-                <i class="fa fa-info-circle"></i> 
-                Tu cuenta se activará inmediatamente después de la confirmación
-            </small>
-        </div>
-    </div>
+<div class="tw:bg-surface tw:font-sans tw:text-ink tw:px-4 tw:py-8 tw:sm:py-12">
+    <article class="tw:mx-auto tw:w-full tw:max-w-lg tw:rounded-2xl tw:bg-white tw:p-6 tw:shadow-sm tw:ring-1 tw:ring-brand-100 tw:sm:p-8">
+        <header class="tw:mb-6">
+            <span class="tw:mb-4 tw:inline-flex tw:rounded-xl tw:bg-brand-50 tw:p-3 tw:text-brand-700" aria-hidden="true"><i class="fa fa-envelope-open" aria-hidden="true"></i></span>
+            <h1 class="tw:font-display tw:text-2xl tw:font-bold tw:tracking-tight">Confirmación de Email</h1>
+        </header>
+        <p class="tw:mb-6 tw:leading-relaxed tw:text-ink-muted">Haz clic en el botón de abajo para confirmar tu dirección de correo electrónico y activar tu cuenta.</p>
+        <button type="button" class="tw:inline-flex tw:min-h-11 tw:w-full tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:bg-brand-600 tw:px-4 tw:py-3 tw:font-semibold tw:text-white tw:hover:bg-brand-700 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600 tw:focus-visible:ring-offset-2" @onclick="ConfirmAccountAsync">
+            <i class="fa fa-envelope" aria-hidden="true"></i>
+            Confirmar Email
+        </button>
+        <footer class="tw:mt-6 tw:space-y-3 tw:text-center tw:text-sm tw:text-ink-muted">
+            <p>¿Problemas con la confirmación?
+                <a href="/ResendToken" class="tw:inline-flex tw:min-h-11 tw:items-center tw:rounded-xl tw:px-2 tw:font-semibold tw:text-brand-700 tw:underline tw:underline-offset-4 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600">Reenviar correo</a>
+            </p>
+            <button type="button" class="tw:inline-flex tw:min-h-11 tw:items-center tw:rounded-xl tw:bg-transparent tw:px-2 tw:font-semibold tw:text-brand-700 tw:underline tw:underline-offset-4 tw:focus-visible:ring-2 tw:focus-visible:ring-brand-600" @onclick="(() => ShowLogin())">Ir al login</button>
+        </footer>
+    </article>
+    <p class="tw:mx-auto tw:mt-5 tw:max-w-lg tw:text-center tw:text-sm tw:leading-relaxed tw:text-ink-muted"><i class="fa fa-info-circle tw:text-accent-500" aria-hidden="true"></i> Tu cuenta se activará inmediatamente después de la confirmación</p>
 </div>
